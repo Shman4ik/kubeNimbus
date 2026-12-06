@@ -20,8 +20,8 @@
         </StackPanel>
         <Button.Flyout><MenuFlyout>
           <MenuItem Header="Edit YAML (E)" Command="{Binding OpenYamlCommand}"/>
-          <MenuItem Header="Scale…" Command="{Binding ScaleCommand}" IsVisible="{Binding CanScale}"/>
-          <MenuItem Header="Rollout restart…" Command="{Binding RestartCommand}" IsVisible="{Binding CanRestart}"/>
+          <MenuItem Header="Scale…" Command="{Binding ScaleCommand}" IsVisible="{Binding CanScale}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding WriteActionTip}"/>
+          <MenuItem Header="Rollout restart…" Command="{Binding RestartCommand}" IsVisible="{Binding CanRestart}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding WriteActionTip}"/>
         </MenuFlyout></Button.Flyout>
       </Button>
     </Grid>
@@ -48,7 +48,7 @@
             <MenuItem Header="Logs" Command="{Binding PodLogsCommand}" InputGesture="L"/>
             <MenuItem Header="Logs, maximized" Command="{Binding PodLogsMaximizedCommand}" InputGesture="Shift+L"/>
             <MenuItem Header="Open pod" Command="{Binding OpenPodCommand}" InputGesture="Enter"/>
-            <MenuItem Header="Shell" Command="{Binding ShellCommand}" InputGesture="S"/>
+            <MenuItem Header="Shell" Command="{Binding ShellCommand}" InputGesture="S" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding WriteActionTip}"/>
           </ContextMenu></DataGrid.ContextMenu>
           <DataGrid.Columns>
             <!-- The row's logs icon, the resource list's own (L2): drawn on the hovered and

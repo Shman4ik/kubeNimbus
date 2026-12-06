@@ -43,6 +43,29 @@ public abstract partial class InspectorTabViewModelBase : ObservableObject
     [ObservableProperty]
     private bool _isActive;
 
+    /// <summary>
+    /// True while this pane's cluster is read-only (#464). Stamped by the owning
+    /// <c>ClusterTabViewModel</c> when the pane enters the dock and whenever the switch moves;
+    /// a pane with a changing action (Apply, Delete, a debug container, a shell) disables it
+    /// and says why. The client refuses the request as well, so this is the visible half.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isReadOnly;
+
+    partial void OnIsReadOnlyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(WriteActionTip));
+        OnReadOnlyChanged();
+    }
+
+    /// <summary>Re-asks the pane's changing commands when <see cref="IsReadOnly"/> moves.</summary>
+    protected virtual void OnReadOnlyChanged()
+    {
+    }
+
+    /// <summary>The tooltip of a pane's changing action: the read-only sentence, or null to keep the control's own.</summary>
+    public string? WriteActionTip => IsReadOnly ? ClusterTabViewModel.ReadOnlyTip : null;
+
     /// <summary>Stable identity used to find-and-reuse an already-open tab for the same object.</summary>
     public abstract string Key { get; }
 

@@ -39,7 +39,7 @@ public sealed partial class ClusterTabViewModel
     /// lists a creatable Job kind — the object's evidence and the server's, never a list of
     /// kinds, so a CronJob-shaped CRD would qualify on the same terms.
     /// </summary>
-    public bool CanTriggerSelectedRow => !HasMultipleSelection && OffersTrigger;
+    public bool CanTriggerSelectedRow => !HasMultipleSelection && SelectionIsWritable && OffersTrigger;
 
     /// <summary>The row menu shows Run now for this row; with several rows selected, disabled (#305).</summary>
     public bool OffersTrigger =>
@@ -49,7 +49,7 @@ public sealed partial class ClusterTabViewModel
     /// Suspend and resume share one menu slot, like cordon and uncordon (UI rule 11): which
     /// of the two is offered comes from the CronJob's own <c>spec.suspend</c>.
     /// </summary>
-    public bool CanSuspendSelectedRow => !HasMultipleSelection && OffersSuspend;
+    public bool CanSuspendSelectedRow => !HasMultipleSelection && SelectionIsWritable && OffersSuspend;
 
     /// <inheritdoc cref="OffersTrigger"/>
     public bool OffersSuspend =>
@@ -58,7 +58,7 @@ public sealed partial class ClusterTabViewModel
         && !CronJobActions.IsSuspended(row.Resource);
 
     /// <inheritdoc cref="CanSuspendSelectedRow"/>
-    public bool CanResumeSelectedRow => !HasMultipleSelection && OffersResume;
+    public bool CanResumeSelectedRow => !HasMultipleSelection && SelectionIsWritable && OffersResume;
 
     /// <inheritdoc cref="OffersTrigger"/>
     public bool OffersResume =>

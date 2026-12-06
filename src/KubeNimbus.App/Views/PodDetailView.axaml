@@ -80,8 +80,8 @@
         <!-- Both disable themselves on the demo cluster (CanExecute), where there is no
              container to reach — the tooltip is what stops a disabled button reading as
              a bug. -->
-        <Button Classes="toolbar" Command="{Binding ExecCommand}" Padding="6"
-                ToolTip.Tip="{Binding IsDemo, Converter={x:Static conv:DemoActionTooltipConverter.Exec}}">
+        <Button Classes="toolbar" Command="{Binding ExecCommand}" Padding="6" ToolTip.ShowOnDisabled="True"
+                ToolTip.Tip="{Binding ExecButtonTip}">
           <PathIcon Data="{StaticResource ConsoleIconGeometry}" Width="14" Height="14" />
         </Button>
         <Button Classes="toolbar" Command="{Binding PortForwardCommand}" Padding="6"

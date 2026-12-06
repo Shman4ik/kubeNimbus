@@ -194,7 +194,7 @@ public sealed partial class ClusterTabViewModel
     /// <c>operation</c> is a field of Argo's own schema, so neither discovery nor the object
     /// can answer this the way a <c>scale</c> subresource or a pod template can.
     /// </summary>
-    public bool CanSyncSelectedArgoApplication => ArgoActionTarget() is not null;
+    public bool CanSyncSelectedArgoApplication => ArgoActionTarget() is { } target && !IsReadOnlyFor(target.Cluster);
 
     /// <summary>
     /// "argocd/checkout" — what a sync or refresh would act on, for the palette's subtitle.
@@ -223,7 +223,7 @@ public sealed partial class ClusterTabViewModel
     /// says so when the sync had already finished.
     /// </summary>
     public bool CanTerminateSelectedArgoSync =>
-        ArgoActionTarget() is not null
+        CanSyncSelectedArgoApplication
         && (IsApplicationsModeShown?.Invoke() == true
             ? ApplicationsModeArgoApplication()?.CanTerminate == true
             : IsArgoView
@@ -236,7 +236,7 @@ public sealed partial class ClusterTabViewModel
 
     private void ArmArgoAction(RowActionKind kind)
     {
-        if (ArgoActionTarget() is not { } target)
+        if (ArgoActionTarget() is not { } target || IsReadOnlyFor(target.Cluster))
         {
             return;
         }

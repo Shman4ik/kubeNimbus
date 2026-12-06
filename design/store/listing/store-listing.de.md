@@ -39,7 +39,7 @@ Untersuchen, ohne die App zu verlassen
 
 • YAML-Bearbeitung mit server-side apply, strikter Feldvalidierung und einer dry-run-Vorschau, die den API-Server fragt, was eine Änderung bewirken würde, bevor sie ausgeführt wird.
 • Fügen Sie ein Manifest ein, um eine neue Ressource zu erstellen. Wählen Sie mehrere Ressourcen aus und löschen Sie sie gemeinsam mit nur einer Bestätigung.
-• Skalieren, rollout restart, Löschen, cordon und drain. Ein Neustart, ein drain und ein Löschen werden erst nach einer Bestätigung ausgeführt, die das Ziel nennt, und ein Löschen in einem Production-Cluster fragt immer nach; anderswo können Sie die Löschbestätigung abschalten. Beim Skalieren wird zuerst die neue Anzahl abgefragt.
+• Skalieren, rollout restart, Löschen, cordon und drain. Ein Neustart, ein drain und ein Löschen werden erst nach einer Bestätigung ausgeführt, die das Ziel nennt, und ein Löschen in einem Production-Cluster fragt immer nach; anderswo können Sie die Löschbestätigung abschalten. Beim Skalieren wird zuerst die neue Anzahl abgefragt. Schalten Sie einen Cluster auf schreibgeschützt, und jede Aktion, die ihn ändern würde, ist deaktiviert.
 
 Kubernetes-Werkzeuge an einem Ort
 

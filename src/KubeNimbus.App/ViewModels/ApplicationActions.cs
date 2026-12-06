@@ -25,7 +25,7 @@ internal static class ApplicationActions
         ?? (list.IsDemo ? ArgoCd.ApplicationDescriptor(DemoData.BuildCatalog()) : null);
 
     internal static bool CanSync(ApplicationsViewModel list, ApplicationEntry entry) =>
-        entry.Argo is not null && ArgoDescriptor(list) is { } d && ArgoCd.SupportsSync(d);
+        !list.Tab.IsReadOnly && entry.Argo is not null && ArgoDescriptor(list) is { } d && ArgoCd.SupportsSync(d);
 
     /// <summary>Only while Argo reports the sync Running (#193).</summary>
     internal static bool CanTerminate(ApplicationsViewModel list, ApplicationEntry entry) =>
@@ -57,7 +57,7 @@ internal static class ApplicationActions
         ?? entry.Input.Workloads.FirstOrDefault();
 
     internal static bool CanRestart(ApplicationsViewModel list, ApplicationEntry entry) =>
-        PrimaryWorkload(entry) is { } w && WorkloadActions.SupportsRestart(DescriptorFor(list, w), w)
+        !list.Tab.IsReadOnly && PrimaryWorkload(entry) is { } w && WorkloadActions.SupportsRestart(DescriptorFor(list, w), w)
         && (list.Tab.Client is not null || list.IsDemo);
 
     internal static RowActionViewModel? Restart(ApplicationsViewModel list, ApplicationEntry entry) =>

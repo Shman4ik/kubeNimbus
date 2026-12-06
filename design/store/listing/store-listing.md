@@ -110,7 +110,7 @@ Inspect without leaving the app
 Review changes before they run
 • YAML editing with server-side apply, strict field validation and a dry-run preview that asks the API server what a change would do before it does it.
 • Paste a manifest to create a new resource. Select several resources for a bulk delete with one confirmation.
-• Scale, rollout restart, delete, cordon and drain. A restart, a drain and a delete are armed and named before they fire, and a delete on a production cluster always asks; elsewhere you can turn the delete confirm off. Scale asks for the new count first.
+• Scale, rollout restart, delete, cordon and drain. A restart, a drain and a delete are armed and named before they fire, and a delete on a production cluster always asks; elsewhere you can turn the delete confirm off. Scale asks for the new count first. Make a cluster read-only, and every action that would change it is switched off.
 
 Kubernetes tools, together
 • Browse Helm releases, values, manifests and revision history straight from the cluster, with no Helm binary needed.

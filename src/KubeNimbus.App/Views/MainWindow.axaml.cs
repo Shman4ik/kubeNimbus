@@ -413,6 +413,14 @@ public partial class MainWindow : Window
             Enum.TryParse<KubeNimbus.Core.ClusterEnvironment>(tag, out var environment) ? environment : null);
     }
 
+    private void OnToggleReadOnlyClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: ClusterTabViewModel tab } && Vm is { } vm)
+        {
+            vm.SetReadOnly(tab.Context, !tab.IsReadOnly);
+        }
+    }
+
     private void OnSwitcherButtonClick(object? sender, RoutedEventArgs e) => OpenSwitcher();
 
     internal void OpenSwitcher()

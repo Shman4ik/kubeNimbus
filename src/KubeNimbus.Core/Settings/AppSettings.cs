@@ -153,6 +153,22 @@ public sealed record AppSettings
     public List<string> KubeconfigPaths { get; set; } = [];
 
     /// <summary>
+    /// The kubeconfig context names the user has made read-only (#464): on such a context
+    /// every action that writes to the API server is disabled in the UI, and
+    /// <c>ClusterClient</c> refuses any write verb it is asked to send, so a command that
+    /// forgets the check still cannot change the cluster. Off by default for every context,
+    /// production-classified ones included: it is a switch the user turns on, never a guess.
+    ///
+    /// <para>
+    /// Names only, the same names the tab strip and the cluster switcher show, and never
+    /// anything read out of the context's credentials (hard rule 4, settings rule 4). A name
+    /// whose context has since gone away is kept: it costs nothing and comes back into force
+    /// if the context does.
+    /// </para>
+    /// </summary>
+    public List<string> ReadOnlyContexts { get; set; } = [];
+
+    /// <summary>
     /// How many log lines a pod's log pane keeps before trimming the oldest. Was a
     /// fixed 4000. It is a memory/scrollback trade the app cannot make for everyone:
     /// someone reading a crash loop wants far more scrollback than someone watching a
@@ -304,6 +320,8 @@ public sealed record AppSettings
             : PreferredTerminal.Trim(),
         ExpandedSidebarSections = ExpandedSidebarSections ?? [],
         KubeconfigPaths = KubeconfigPaths ?? [],
+        // Exact names, compared as kubeconfig compares them (ordinal); a blank is no context.
+        ReadOnlyContexts = (ReadOnlyContexts ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.Ordinal).ToList(),
         SidebarWidth = double.IsFinite(SidebarWidth)
             ? Math.Clamp(SidebarWidth, MinSidebarWidth, MaxSidebarWidth)
             : DefaultSidebarWidth,

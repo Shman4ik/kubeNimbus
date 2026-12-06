@@ -64,8 +64,8 @@
            beside the primary one, which is where a hurried click lands. It still only
            arms the confirm strip below. -->
       <Button Grid.Column="3" Classes="soft danger" Margin="0,0,4,0" Command="{Binding RequestDeleteCommand}"
-              IsVisible="{Binding !IsConfirmingDelete}" IsEnabled="{Binding !IsBusy}"
-              ToolTip.Tip="Delete this object from the cluster (asks first)">
+              IsVisible="{Binding !IsConfirmingDelete}" IsEnabled="{Binding !IsBusy}" ToolTip.ShowOnDisabled="True"
+              ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Delete this object from the cluster (asks first)'}">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <PathIcon Data="{StaticResource DeleteIconGeometry}" Width="13" Height="13" VerticalAlignment="Center" />
           <TextBlock Text="Delete" VerticalAlignment="Center" />
@@ -80,7 +80,7 @@
            off and the button applies directly (FEAT-69). Two buttons both reading Apply,
            100px apart and doing different things, is what this replaced. -->
       <Button Grid.Column="5" Classes="accent" Content="{Binding ApplyButtonLabel}" Command="{Binding ApplyCommand}"
-              ToolTip.Tip="{Binding ApplyButtonTip}"
+              ToolTip.Tip="{Binding ApplyButtonTip}" ToolTip.ShowOnDisabled="True"
               IsEnabled="{Binding !IsBusy}" Margin="8,0,0,0" />
     </Grid>
 

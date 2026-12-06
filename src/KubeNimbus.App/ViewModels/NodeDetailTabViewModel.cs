@@ -151,7 +151,7 @@ public sealed partial class NodeDetailTabViewModel : InspectorTabViewModelBase, 
     /// sentence in that window. Fires on the click (UI rule 17): nothing it starts is beyond a
     /// delete, and the notice says the pod stays. The demo cluster refuses in place.
     /// </summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanOpenNodeShell))]
     private async Task OpenNodeShellAsync()
     {
         NodeShellNotice = "Opening your terminal…";
@@ -165,6 +165,12 @@ public sealed partial class NodeDetailTabViewModel : InspectorTabViewModelBase, 
         NodeShellNoticeIsWarning = warning;
         NodeShellNoticeIsError = error;
     }
+
+    /// <summary><c>kubectl debug node/</c> creates a pod, so not on a read-only cluster (#464).</summary>
+    private bool CanOpenNodeShell => !IsReadOnly;
+
+    /// <inheritdoc />
+    protected override void OnReadOnlyChanged() => OpenNodeShellCommand.NotifyCanExecuteChanged();
 
     [RelayCommand]
     private void DismissNodeShellNotice() => NodeShellNotice = null;

@@ -154,4 +154,24 @@ public sealed partial class ApplicationsViewModel
     }
 
     partial void OnSelectedRowChanged(ApplicationRowViewModel? value) => NotifyRowMenu();
+
+    /// <summary>
+    /// The tab's read-only switch moved (#464): Sync, Restart and their kin re-ask, on the list's
+    /// menu and the open page, and an action armed on the list's strip before it went on is
+    /// dropped rather than left one click from running.
+    /// </summary>
+    internal void NotifyReadOnlyChanged()
+    {
+        if (Tab.IsReadOnly && PendingAction is { IsWorking: false, IsDone: false })
+        {
+            PendingAction = null;
+        }
+
+        OnPropertyChanged(nameof(WriteActionTip));
+        NotifyRowMenu();
+        Page?.NotifyReadOnlyChanged();
+    }
+
+    /// <summary>The tooltip of the row menu's changing actions: the read-only sentence, or null to keep each item's own.</summary>
+    public string? WriteActionTip => Tab.IsReadOnly ? ClusterTabViewModel.ReadOnlyTip : null;
 }

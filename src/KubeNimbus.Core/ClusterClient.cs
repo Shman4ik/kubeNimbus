@@ -921,6 +921,10 @@ public sealed partial class ClusterClient : IDisposable
         HttpMethod method, string relativePath, HttpContent? content, HttpCompletionOption completion, CancellationToken ct,
         string? accept = null)
     {
+        // The read-only switch's backstop (#464): refused before a credential plugin runs or
+        // a byte is sent, whatever command asked.
+        EnsureMayWrite(method, relativePath);
+
         // Read once: RefreshCredentialsAsync can replace the generated client between any
         // two reads, and one request should carry one client's credentials to that same
         // client's handler.

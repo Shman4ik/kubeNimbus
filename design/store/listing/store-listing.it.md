@@ -34,7 +34,7 @@ Ispeziona senza uscire dall'app
 Rivedi le modifiche prima di applicarle
 • Modifica YAML con server-side apply, validazione rigorosa dei campi e un'anteprima dry-run che chiede al server API cosa farebbe una modifica prima di applicarla.
 • Incolla un manifest per creare una nuova risorsa. Seleziona più risorse per eliminarle in blocco con una sola conferma.
-• Scale, rollout restart, eliminazione, cordon e drain. Un riavvio, un drain e un'eliminazione partono solo dopo una conferma che indica il nome della risorsa, e un'eliminazione su un cluster di produzione chiede sempre conferma; altrove puoi disattivare la conferma di eliminazione. Scale chiede prima il nuovo numero di repliche.
+• Scale, rollout restart, eliminazione, cordon e drain. Un riavvio, un drain e un'eliminazione partono solo dopo una conferma che indica il nome della risorsa, e un'eliminazione su un cluster di produzione chiede sempre conferma; altrove puoi disattivare la conferma di eliminazione. Scale chiede prima il nuovo numero di repliche. Imposta un cluster in sola lettura e ogni azione che lo modificherebbe viene disattivata.
 
 Gli strumenti Kubernetes, insieme
 • Sfoglia release Helm, valori, manifest e cronologia delle revisioni direttamente dal cluster, senza bisogno del binario Helm.

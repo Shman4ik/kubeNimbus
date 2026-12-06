@@ -301,7 +301,8 @@ same PR.** Read only those pages. [The full index](docs/engineering/README.md) d
   [exec-terminal](docs/engineering/exec-terminal.md),
   [apply-preview](docs/engineering/apply-preview.md),
   [metrics](docs/engineering/metrics.md), [meter-track](docs/engineering/meter-track.md),
-  [rbac-access-review](docs/engineering/rbac-access-review.md).
+  [rbac-access-review](docs/engineering/rbac-access-review.md),
+  [read-only-contexts](docs/engineering/read-only-contexts.md).
 - Shell: [sidebar-width](docs/engineering/sidebar-width.md),
   [sidebar-plural-labels](docs/engineering/sidebar-plural-labels.md),
   [macos-menu-bar](docs/engineering/macos-menu-bar.md),

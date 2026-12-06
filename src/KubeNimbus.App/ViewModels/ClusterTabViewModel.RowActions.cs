@@ -102,7 +102,13 @@ public sealed partial class ClusterTabViewModel
     [RelayCommand(CanExecute = nameof(CanOpenLogsForSelectedRow))]
     private Task OpenLogsMaximizedAsync() => OpenSelectedRowLogsAsync(previous: false, maximized: true);
 
-    [RelayCommand(CanExecute = nameof(IsPodRowSelected))]
+    /// <summary>
+    /// Exec is offered on a pod row of a writable cluster: a shell can change anything the
+    /// container can reach, so a read-only cluster opens none (#464).
+    /// </summary>
+    public bool CanExecIntoSelected => IsPodRowSelected && SelectionIsWritable;
+
+    [RelayCommand(CanExecute = nameof(CanExecIntoSelected))]
     private void ExecIntoSelected()
     {
         if (SelectedRow is not { } row)
@@ -233,7 +239,7 @@ public sealed partial class ClusterTabViewModel
     /// the menu is right on both.
     /// </summary>
     public bool CanScaleSelectedRow =>
-        ActionRow is { } row && DescriptorFor(row) is { } descriptor && WorkloadActions.SupportsScale(descriptor);
+        SelectionIsWritable && ActionRow is { } row && DescriptorFor(row) is { } descriptor && WorkloadActions.SupportsScale(descriptor);
 
     /// <summary>
     /// Whether the selected object can be rollout-restarted: it has a pod template to
@@ -243,13 +249,13 @@ public sealed partial class ClusterTabViewModel
     /// true when every one of them can be restarted (#301, FEAT-6): the one single-object
     /// action besides Delete that acts on the whole selection.
     /// </summary>
-    public bool CanRestartSelectedRow => HasMultipleSelection
+    public bool CanRestartSelectedRow => SelectionIsWritable && HasMultipleSelection
         ? RestartTargets().Count > 1
         : ActionRow is { } row && DescriptorFor(row) is { } descriptor
           && WorkloadActions.SupportsRestart(descriptor, row.Resource);
 
     /// <summary>Whether the server says the selected row's kind can be deleted at all.</summary>
-    public bool CanDeleteSelectedRow => DeleteTargets().Count > 0;
+    public bool CanDeleteSelectedRow => SelectionIsWritable && DeleteTargets().Count > 0;
 
     [RelayCommand(CanExecute = nameof(CanScaleSelectedRow))]
     private async Task ScaleSelectedAsync()
@@ -321,7 +327,7 @@ public sealed partial class ClusterTabViewModel
     // pods/eviction.
 
     /// <summary>True when the selected row is a core/v1 Node this server says is patchable.</summary>
-    public bool CanCordonSelectedRow => !HasMultipleSelection && OffersCordon;
+    public bool CanCordonSelectedRow => !HasMultipleSelection && SelectionIsWritable && OffersCordon;
 
     /// <summary>The row menu shows Cordon for this row; with several rows selected it shows it disabled (#305).</summary>
     public bool OffersCordon =>
@@ -337,7 +343,7 @@ public sealed partial class ClusterTabViewModel
     /// port-forward pane's Start/Stop settled (UI rule 11). Two commands rather than one
     /// toggle so that neither the palette nor a test has to infer which way it would go.
     /// </summary>
-    public bool CanUncordonSelectedRow => !HasMultipleSelection && OffersUncordon;
+    public bool CanUncordonSelectedRow => !HasMultipleSelection && SelectionIsWritable && OffersUncordon;
 
     /// <inheritdoc cref="OffersCordon"/>
     public bool OffersUncordon =>
@@ -347,7 +353,7 @@ public sealed partial class ClusterTabViewModel
         && NodeActions.IsCordoned(row.Resource);
 
     /// <summary>True when this cluster serves <c>pods/eviction</c> and the row is a node.</summary>
-    public bool CanDrainSelectedRow => !HasMultipleSelection && OffersDrain;
+    public bool CanDrainSelectedRow => !HasMultipleSelection && SelectionIsWritable && OffersDrain;
 
     /// <inheritdoc cref="OffersCordon"/>
     public bool OffersDrain =>
@@ -388,6 +394,13 @@ public sealed partial class ClusterTabViewModel
         var row = targetRow ?? ActionRow;
         var descriptor = targetDescriptor ?? (row is null ? null : DescriptorFor(row));
         if (row is null || descriptor is null)
+        {
+            return null;
+        }
+
+        // A read-only cluster arms nothing (#464). The commands are disabled already; this is
+        // for a caller that arrives some other way (a detail pane, the palette).
+        if (IsReadOnlyFor(row.ClusterName))
         {
             return null;
         }

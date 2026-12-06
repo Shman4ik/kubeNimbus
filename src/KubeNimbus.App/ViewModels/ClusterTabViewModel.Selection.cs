@@ -45,7 +45,9 @@ public sealed partial class ClusterTabViewModel
     /// The row menu's Rollout restart tooltip. With several restartable rows selected the item
     /// acts on all of them (#301), so it says that instead of the single-object tip.
     /// </summary>
-    public string RestartRowActionTip => HasMultipleSelection
+    public string RestartRowActionTip => !SelectionIsWritable
+        ? ReadOnlyTip
+        : HasMultipleSelection
         ? RestartTargets().Count > 1
             ? $"Stamps the pod template of all {_selectedRows.Count} selected objects so each controller rolls its pods. Asks first, naming every one."
             : SingleRowActionTip!
@@ -81,7 +83,8 @@ public sealed partial class ClusterTabViewModel
             nameof(HasSelectedRow), nameof(IsPodRowSelected), nameof(CanOpenPodLogsForSelectedRow),
             nameof(CanAggregateLogsForSelectedRow), nameof(CanOpenLogsForSelectedRow), nameof(CanPortForwardSelected),
             nameof(CanScaleSelectedRow), nameof(CanRestartSelectedRow), nameof(CanDrainSelectedRow),
-            nameof(CanSyncSelectedArgoApplication), nameof(CanTerminateSelectedArgoSync),
+            nameof(CanSyncSelectedArgoApplication), nameof(CanTerminateSelectedArgoSync), nameof(CanExecIntoSelected),
+            nameof(WriteActionTip), nameof(DeleteRowActionTip),
         ])
         {
             OnPropertyChanged(name);
@@ -175,7 +178,7 @@ public sealed partial class ClusterTabViewModel
     private RowActionViewModel? ArmBulk(
         RowActionKind kind, IReadOnlyList<(ResourceRowViewModel Row, ResourceDescriptor Descriptor)> targets)
     {
-        if (targets.Count < 2)
+        if (targets.Count < 2 || targets.Any(t => IsReadOnlyFor(t.Row.ClusterName)))
         {
             return null;
         }

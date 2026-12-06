@@ -264,8 +264,21 @@ public sealed partial class WorkloadDetailTabViewModel : InspectorTabViewModelBa
         _openTab(new YamlEditorTabViewModel(_client, _descriptor, _row.Namespace, _row.Name, _row.Resource.ToYaml(), _row.ClusterName));
     }
 
-    [RelayCommand(CanExecute = nameof(CanScale))] private Task ScaleAsync() => _armAction(RowActionKind.Scale);
-    [RelayCommand(CanExecute = nameof(CanRestart))] private Task RestartAsync() => _armAction(RowActionKind.Restart);
+    [RelayCommand(CanExecute = nameof(CanScaleNow))] private Task ScaleAsync() => _armAction(RowActionKind.Scale);
+    [RelayCommand(CanExecute = nameof(CanRestartNow))] private Task RestartAsync() => _armAction(RowActionKind.Restart);
+
+    // Shown wherever the kind supports them, disabled while the cluster is read-only (#464).
+    private bool CanScaleNow => CanScale && !IsReadOnly;
+    private bool CanRestartNow => CanRestart && !IsReadOnly;
+    private bool CanShell => CanOpenPod && !IsReadOnly;
+
+    /// <inheritdoc />
+    protected override void OnReadOnlyChanged()
+    {
+        ScaleCommand.NotifyCanExecuteChanged();
+        RestartCommand.NotifyCanExecuteChanged();
+        ShellCommand.NotifyCanExecuteChanged();
+    }
 
     [RelayCommand(CanExecute = nameof(CanOpenPod))]
     private void OpenPod()
@@ -299,7 +312,7 @@ public sealed partial class WorkloadDetailTabViewModel : InspectorTabViewModelBa
             new OwnerRef("v1", "Pod", pod.Name, pod.Resource.Uid, false), pod.Namespace, maximized, _cts.Token);
     }
 
-    [RelayCommand(CanExecute = nameof(CanOpenPod))]
+    [RelayCommand(CanExecute = nameof(CanShell))]
     private void Shell()
     {
         if (SelectedPod is not { } pod) return;

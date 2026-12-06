@@ -64,10 +64,10 @@
             <PathIcon Data="{StaticResource OpenInNewIconGeometry}" Width="11" Height="11" />
           </StackPanel>
         </Button>
-        <Button Content="Restart…" Command="{Binding RestartCommand}"
-                ToolTip.Tip="Rollout restart: stamps restartedAt so the controller rolls its pods" />
-        <SplitButton Content="Sync" Command="{Binding SyncCommand}" IsVisible="{Binding IsArgo}"
-                     ToolTip.Tip="Ask Argo CD to sync this Application to what Git declares. Sent on the click.">
+        <Button Content="Restart…" Command="{Binding RestartCommand}" ToolTip.ShowOnDisabled="True"
+                ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Rollout restart: stamps restartedAt so the controller rolls its pods'}" />
+        <SplitButton Content="Sync" Command="{Binding SyncCommand}" IsVisible="{Binding IsArgo}" ToolTip.ShowOnDisabled="True"
+                     ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Ask Argo CD to sync this Application to what Git declares. Sent on the click.'}">
           <!-- The arrow is a template part with no text of its own, so it gets its tooltip
                (and with it its accessible name) here, or a screen reader reads "button". -->
           <SplitButton.Styles>

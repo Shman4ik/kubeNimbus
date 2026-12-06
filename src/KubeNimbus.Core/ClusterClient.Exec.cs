@@ -21,6 +21,9 @@ public sealed partial class ClusterClient
         bool tty = true,
         CancellationToken cancellationToken = default)
     {
+        // A shell can change anything the container can reach, so a read-only context opens none (#464).
+        EnsureMayWrite();
+
         var demuxer = await _client.MuxedStreamNamespacedPodExecAsync(
             podName,
             @namespace,

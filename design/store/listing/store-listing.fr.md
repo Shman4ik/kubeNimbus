@@ -34,7 +34,7 @@ Inspectez sans quitter l'application
 Relisez les modifications avant de les appliquer
 • Édition YAML avec server-side apply, validation stricte des champs et aperçu dry-run qui demande au serveur d'API ce qu'une modification ferait avant de l'appliquer.
 • Collez un manifeste pour créer une nouvelle ressource. Sélectionnez plusieurs ressources et supprimez-les en une fois, avec une seule confirmation.
-• Scale, rollout restart, suppression, cordon et drain. Un redémarrage, un drain et une suppression ne s'exécutent qu'après une confirmation qui nomme la cible, et une suppression sur un cluster de production demande toujours confirmation ; ailleurs, vous pouvez désactiver la confirmation de suppression. Scale demande d'abord le nouveau nombre de réplicas.
+• Scale, rollout restart, suppression, cordon et drain. Un redémarrage, un drain et une suppression ne s'exécutent qu'après une confirmation qui nomme la cible, et une suppression sur un cluster de production demande toujours confirmation ; ailleurs, vous pouvez désactiver la confirmation de suppression. Scale demande d'abord le nouveau nombre de réplicas. Passez un cluster en lecture seule, et toute action qui le modifierait est désactivée.
 
 Les outils Kubernetes, réunis
 • Parcourez les releases Helm, leurs values, manifestes et historique de révisions directement depuis le cluster, sans binaire Helm.

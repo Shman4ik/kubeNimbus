@@ -297,6 +297,13 @@
                                     IsChecked="{Binding Environment, Mode=OneWay, Converter={x:Static conv:EnvironmentEqualsConverter.Instance}, ConverterParameter=Unknown}" />
                           <Separator />
                           <MenuItem Header="Reset to name guess" Click="OnSetEnvironmentClick" Tag="" />
+                          <Separator />
+                          <!-- #464: the read-only switch, by the same right-click as the
+                               environment, since both are facts about the context the user sets.
+                               A check rather than two items: one fact, one control (UI rule 11). -->
+                          <MenuItem Header="Read-only" Click="OnToggleReadOnlyClick"
+                                    ToggleType="CheckBox" IsChecked="{Binding IsReadOnly, Mode=OneWay}"
+                                    ToolTip.Tip="Disable every action that changes this cluster: delete, scale, restart, apply, exec, drain, sync. Reading, logs and port-forward stay." />
                         </ContextMenu>
                       </Border.ContextMenu>
 
@@ -317,6 +324,13 @@
                         </Ellipse>
                         <TextBlock Text="{Binding Header}" FontSize="12" VerticalAlignment="Center"
                                    MaxWidth="170" TextTrimming="CharacterEllipsis" />
+                        <!-- #464: the one place a read-only cluster says so (UI rule 20); the
+                             disabled actions' tooltips say why they are off, not that it is. -->
+                        <PathIcon Name="ReadOnlyMark" Data="{StaticResource LockIconGeometry}" Width="11" Height="11"
+                                  VerticalAlignment="Center" Opacity="0.75"
+                                  IsVisible="{Binding IsReadOnly}"
+                                  AutomationProperties.Name="Read-only"
+                                  ToolTip.Tip="Read-only: kubeNimbus changes nothing on this cluster. Right-click the tab to allow changes." />
                         <Button Classes="chip" Padding="0" MinWidth="14" MinHeight="14"
                                 IsTabStop="False"
                                 ToolTip.Tip="Close tab" AutomationProperties.Name="{Binding Header, StringFormat='Close {0}', FallbackValue='Close tab', TargetNullValue='Close tab'}"
