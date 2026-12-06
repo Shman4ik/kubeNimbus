@@ -425,13 +425,42 @@ public class LogFollowRetryTests
         await Assert.That(detail.IsDeleted).IsFalse();
         await Assert.That(detail.IsWaitingForStart(generation, "model-server")).IsTrue();
 
-        // A poll that finds it still gated changes nothing; one that finds it running loads the range.
-        detail.ApplyPolledPod(generation, "model-server", new PodDetailTabViewModel.PodRead(GatedWithUid("new", null)));
+        // The pane's own watch of the pod: its first Added, still gated, changes nothing and keeps
+        // watching; the Modified that shows it running loads the range and ends the watch.
+        await Assert.That(detail.ApplyWatchedPod(generation, "model-server",
+            new ResourceEvent<DynamicResource>(ResourceEventType.Added, GatedWithUid("new", null)))).IsTrue();
         await Assert.That(detail.LogGeneration).IsEqualTo(generation);
-        detail.ApplyPolledPod(generation, "model-server",
-            new PodDetailTabViewModel.PodRead(GatedWithUid("new", "containerd://b")));
+        await Assert.That(detail.ApplyWatchedPod(generation, "model-server",
+            new ResourceEvent<DynamicResource>(ResourceEventType.Modified, GatedWithUid("new", "containerd://b")))).IsFalse();
         await Assert.That(detail.LogGeneration).IsGreaterThan(generation);
         await Assert.That(detail.IsFollowingLogs).IsFalse();
+    }
+
+    /// <summary>
+    /// The pod is deleted while its empty range waits, then recreated: the watch says it is gone,
+    /// keeps watching, and loads the range from the new pod once it runs.
+    /// </summary>
+    [Test]
+    public async Task Pod_detail_watch_says_a_deleted_pod_is_gone_and_picks_up_its_replacement()
+    {
+        TestObjects.RedirectStores();
+        var row = new ResourceRowViewModel(GatedWithUid("old", null));
+        var detail = new PodDetailTabViewModel(null, row, _ => { }, (_, _) => Task.CompletedTask);
+        detail.IsFollowingLogs = false;
+        var generation = detail.LogGeneration;
+        detail.EndRangeLoad(generation, "model-server", atStart: null);
+        await Assert.That(detail.IsWaitingForStart(generation, "model-server")).IsTrue();
+
+        await Assert.That(detail.ApplyWatchedPod(generation, "model-server",
+            new ResourceEvent<DynamicResource>(ResourceEventType.Deleted, GatedWithUid("old", null)))).IsTrue();
+        await Assert.That(detail.LogStatus!).Contains("the pod is gone");
+        await Assert.That(detail.IsDeleted).IsTrue();
+
+        await Assert.That(detail.ApplyWatchedPod(generation, "model-server",
+            new ResourceEvent<DynamicResource>(ResourceEventType.Added, GatedWithUid("new", "containerd://c")))).IsFalse();
+        await Assert.That(detail.IsDeleted).IsFalse();
+        await Assert.That(row.Resource.Uid).IsEqualTo("new");
+        await Assert.That(detail.LogGeneration).IsGreaterThan(generation);
     }
 
     /// <summary>A new pod under the name that already runs: the old run says nothing about it, so the range is asked again.</summary>

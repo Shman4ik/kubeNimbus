@@ -1509,7 +1509,7 @@ public sealed partial class PodDetailTabViewModel : InspectorTabViewModelBase, I
                     await Dispatcher.UIThread.InvokeAsync(() => EndRangeLoad(generation, container.Name, atStart, podNow));
                     if (received == 0)
                     {
-                        await PollUntilStartedAsync(generation, container.Name, client, token);
+                        await WatchUntilStartedAsync(generation, container.Name, client, token);
                     }
 
                     return;
@@ -1703,13 +1703,6 @@ public sealed partial class PodDetailTabViewModel : InspectorTabViewModelBase, I
 
     internal enum PodReadOutcome { Unchanged, Updated, Recreated, Gone }
 
-    /// <summary>
-    /// How often a pane whose empty range waits for its container to start reads the pod
-    /// itself. The watch tick through <see cref="RefreshFromRow"/> is still the fast path; this
-    /// covers a row no list updates any more (#441). Settable for tests.
-    /// </summary>
-    internal static TimeSpan StartPollInterval { get; set; } = TimeSpan.FromSeconds(3);
-
     private async Task<PodRead?> ReadPodForVerdictAsync(ClusterClient client, CancellationToken token)
     {
         try
@@ -1759,55 +1752,75 @@ public sealed partial class PodDetailTabViewModel : InspectorTabViewModelBase, I
     }
 
     /// <summary>
-    /// While an empty range waits for its container to start, reads the pod every
-    /// <see cref="StartPollInterval"/> and hands it to <see cref="ApplyPolledPod"/>, until the
-    /// wait ends: the container started (the row update loads the range again), the pod went,
-    /// or the reader moved on or closed the pane (a new generation cancels
-    /// <paramref name="token"/>).
+    /// While an empty range waits for its container to start, watches this one pod (a selector
+    /// watch, <c>fieldSelector=metadata.name=…</c> in its namespace) and hands each event to
+    /// <see cref="ApplyWatchedPod"/>. The list's tick through <see cref="RefreshFromRow"/> only
+    /// reaches the pane while the list shows pods, and a row no list updates any more is how an
+    /// empty range waited for good (#441). The watch reconnects as every watch does (resume from
+    /// the last resourceVersion, relist on 410) and ends with the wait: the container started
+    /// (<see cref="StartLogs"/> opens a new generation, which cancels <paramref name="token"/>),
+    /// the reader moved on, or the pane closed (<see cref="StopLogs"/> cancels it too).
     /// </summary>
-    private async Task PollUntilStartedAsync(int generation, string container, ClusterClient client, CancellationToken token)
+    private async Task WatchUntilStartedAsync(int generation, string container, ClusterClient client, CancellationToken token)
     {
         try
         {
-            while (await Dispatcher.UIThread.InvokeAsync(() => IsWaitingForStart(generation, container)))
+            await foreach (var change in client.WatchResourceAsync(
+                               ResourceDescriptor.Pods, PodNamespace, cancellationToken: token,
+                               fieldSelector: $"metadata.name={PodName}"))
             {
-                await Task.Delay(StartPollInterval, token);
-                if (await ReadPodForVerdictAsync(client, token) is { } read)
+                if (!await Dispatcher.UIThread.InvokeAsync(() => ApplyWatchedPod(generation, container, change)))
                 {
-                    await Dispatcher.UIThread.InvokeAsync(() => ApplyPolledPod(generation, container, read));
+                    return;
                 }
             }
         }
         catch (OperationCanceledException)
         {
-            // The pane moved on or closed.
+            // The wait ended: the range started again, the reader moved on or the pane closed.
+        }
+        catch (Exception)
+        {
+            // The watch could not be opened at all (a 403 on watch, say): the list's tick is
+            // still there, as it was before this watch existed.
         }
     }
 
     internal bool IsWaitingForStart(int generation, string container) =>
         generation == _logGeneration && _streaming is null && _followWhenStarted?.Container == container;
 
-    /// <summary>One poll's read, on the UI thread. Internal so the view-model tests can deliver it.</summary>
-    internal void ApplyPolledPod(int generation, string container, PodRead read)
+    /// <summary>
+    /// One event of <see cref="WatchUntilStartedAsync"/>, on the UI thread; false ends the watch.
+    /// A Deleted says the pod is gone but keeps watching, since a pod recreated under the name
+    /// arrives as an Added, which the pane adopts like any newer state of its pod. Internal so the
+    /// view-model tests can deliver the events.
+    /// </summary>
+    internal bool ApplyWatchedPod(int generation, string container, ResourceEvent<DynamicResource> change)
     {
         if (!IsWaitingForStart(generation, container))
         {
-            return;
+            return false;
         }
 
-        switch (AdoptPodRead(read))
+        switch (change.Type)
         {
-            case PodReadOutcome.Gone:
-                _followWhenStarted = null;
+            case ResourceEventType.Deleted:
+                AdoptPodRead(new PodRead(null));
                 LogStatus = LogStreamEnd.Describe(container, null, null, podGone: true).Text;
                 IsLogStatusProblem = false;
                 break;
-            case PodReadOutcome.Recreated or PodReadOutcome.Updated:
-                // What the watch tick would have run. The row's PropertyChanged posts it too,
-                // and that second run finds the range already started and does nothing.
-                RefreshFromRow();
+            case ResourceEventType.Added or ResourceEventType.Modified when change.Resource is { } pod:
+                if (AdoptPodRead(new PodRead(pod)) is PodReadOutcome.Recreated or PodReadOutcome.Updated)
+                {
+                    // What the list's tick would have run. The row's PropertyChanged posts it too,
+                    // and that second run finds the range already started and does nothing.
+                    RefreshFromRow();
+                }
+
                 break;
         }
+
+        return IsWaitingForStart(generation, container);
     }
 
     /// <summary>

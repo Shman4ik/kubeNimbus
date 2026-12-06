@@ -401,13 +401,20 @@ no lines (`ReadPodForVerdictAsync`) and `AdoptPodRead` decides: no pod by the na
 that already runs has its range asked again at once; the same pod whose container the server reports
 started and the row does not, and the row is brought forward. Nothing else is taken from the read, so
 a read that lost a race with the watch never sets a live row back. While the not-started wait is
-armed, the pane also reads the pod every three seconds (`PollUntilStartedAsync`, the pane's log token,
-ending with the wait) and hands each read to the same method, because the watch tick that would
-re-arm it may never come; the tick stays the fast path. A failed read falls back on the row, as
-before. `LogFollowRetryTests` pins it with a row of the old pod and reads of the new one
-(`Pod_detail_judges_an_empty_range_by_the_pod_recreated_under_its_name_and_loads_it_once_it_runs` and
-three more); ignoring the read turns three of them red (checked). The read and the poll themselves
-are not driven by a test (the view-model tests have no client) and stay desktop check G-17.
+armed, the pane also watches that one pod (`WatchUntilStartedAsync`: `WatchResourceAsync` with
+`fieldSelector=metadata.name=<pod>` in its namespace, a selector watch, so it calls the client
+directly), because the list's tick that would re-arm it may never come. It is not a poll: hard rule 2
+leaves polling to `metrics.k8s.io`, which has no watch. Each event goes to the same method
+(`ApplyWatchedPod`): a Deleted says the pod is gone and keeps watching, because a pod recreated under
+the name arrives as an Added, which is adopted like a newer state of the pod. The watch reconnects the
+way every watch does, and it ends with the wait, on the pane's log token: the container starting
+opens a new generation, which cancels it, as do the reader moving on and the pane closing
+(`StopLogs`). A failed read falls back on the row, as before. `LogFollowRetryTests` pins this with a
+row of the old pod and reads and watch events of the new one
+(`Pod_detail_judges_an_empty_range_by_the_pod_recreated_under_its_name_and_loads_it_once_it_runs`,
+`Pod_detail_watch_says_a_deleted_pod_is_gone_and_picks_up_its_replacement` and three more). Ignoring
+the read and the watch's pod turns four of them red (checked). The read and the watch themselves are
+not driven by a test (the view-model tests have no client) and stay desktop check G-17.
 
 **A 404 for a pod that is gone is its end, in both panes (#332, #341).** The one rule:
 when a log request is answered 404, the pane reads the pod once, and
