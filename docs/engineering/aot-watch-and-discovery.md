@@ -171,6 +171,14 @@ notification and has exactly the effect of the same events applied one at a time
   `/api` and `/apis`, preferring `apidiscovery.k8s.io/v2`, then `v2beta1`.
   Current aggregated responses supply the catalog in two requests. Legacy or stale
   responses use the bounded per-group fallback (16 requests at once).
+  The fallback's core read (`api/v1`) goes out before the legacy `/apis` read and runs beside
+  it, so when `/apis` throws (a server that serves no discovery answers both 404) the method
+  leaves with the core read still in flight, and its own failure used to surface at the next
+  garbage collection as an unobserved task exception (#446, seen at the end of the 1.1.0 App
+  suite). A request the method stops waiting for is now observed (`ObserveFault`): the core read
+  when `/apis` throws, the group reads when the core read throws.
+  `DiscoveryHttpTests.A_server_without_discovery_fails_the_catalog_without_an_unobserved_core_read`
+  pins it against a stub that answers 404 to everything, and fails without the observation (checked).
   Descriptors preserve verbs, subresources, short names and namespace scope.
   A kind is listed when its `verbs` name `list` or are absent; present without `list`
   — `"verbs": []` included — is the server saying no. Both parses share

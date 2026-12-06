@@ -32,10 +32,24 @@ public sealed partial class ClusterClient
             ? Task.FromResult(coreAggregated)
             : FetchResourceListAsync("api/v1", "", false, cancellationToken);
         List<(string Group, string Version)> groupVersions = [];
-        // Reuse the legacy response when negotiation fell back to APIGroupList.
-        using var legacyGroups = groupedAggregated is null
-            && (grouped is null || IsAggregated(grouped.RootElement))
-            ? await GetJsonDocumentAsync("apis", cancellationToken).ConfigureAwait(false) : null;
+        // Reuse the legacy response when negotiation fell back to APIGroupList. The core read
+        // is already in flight: when this one throws, the method leaves without awaiting it,
+        // so it is observed here, or its own failure would surface as an unobserved task
+        // exception at the next garbage collection (#446).
+        JsonDocument? legacyGroupsDocument;
+        try
+        {
+            legacyGroupsDocument = groupedAggregated is null
+                && (grouped is null || IsAggregated(grouped.RootElement))
+                ? await GetJsonDocumentAsync("apis", cancellationToken).ConfigureAwait(false) : null;
+        }
+        catch
+        {
+            ObserveFault(coreTask);
+            throw;
+        }
+
+        using var legacyGroups = legacyGroupsDocument;
         var groupRoot = legacyGroups?.RootElement ?? grouped?.RootElement;
         if (groupedAggregated is null && groupRoot is { } root
             && root.TryGetProperty("groups", out var groups) && groups.ValueKind == JsonValueKind.Array)
@@ -71,7 +85,18 @@ public sealed partial class ClusterClient
             }
         }).ToArray();
 
-        var result = new List<ResourceDescriptor>(await coreTask.ConfigureAwait(false));
+        List<ResourceDescriptor> result;
+        try
+        {
+            result = [.. await coreTask.ConfigureAwait(false)];
+        }
+        catch
+        {
+            // The group reads tolerate an HTTP failure but not a cancellation; none of them is
+            // awaited once the core read has failed.
+            foreach (var task in groupTasks) ObserveFault(task);
+            throw;
+        }
 
         // Awaited in the order the server listed the groups, so the catalog's order is
         // as stable as it was when the requests were sequential.
@@ -83,6 +108,14 @@ public sealed partial class ClusterClient
         if (groupedAggregated is not null) result.AddRange(groupedAggregated);
         return result;
     }
+
+    /// <summary>
+    /// Reads a task's exception if it faults, so that a request the caller has stopped waiting
+    /// for never raises <see cref="TaskScheduler.UnobservedTaskException"/>.
+    /// </summary>
+    private static void ObserveFault(Task task) =>
+        task.ContinueWith(static t => _ = t.Exception, CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
     /// <summary>
     /// How many group discovery requests may be in flight at once. High enough that a

@@ -109,6 +109,50 @@ public class DiscoveryHttpTests
         await Assert.That(canceled).IsTrue();
     }
 
+    [Test]
+    public async Task A_server_without_discovery_fails_the_catalog_without_an_unobserved_core_read()
+    {
+        // A server that answers 404 to /api, /apis and /api/v1: the legacy /apis read throws
+        // while the core read is still in flight. The method used to leave without awaiting
+        // the core read, so its own 404 surfaced later as an unobserved task exception (#446).
+        using var server = new SlowDiscoveryServer(0, null, notFoundEverywhere: true);
+        var unobserved = 0;
+        void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            if (e.Exception.Flatten().InnerExceptions.Any(x => x.Message.Contains(server.NotFoundMarker)
+                || (x as KubernetesApiException)?.ServerMessage?.Contains(server.NotFoundMarker) == true))
+                Interlocked.Increment(ref unobserved);
+        }
+
+        TaskScheduler.UnobservedTaskException += OnUnobserved;
+        try
+        {
+            using (var client = server.Connect())
+            {
+                KubernetesApiException? thrown = null;
+                try { await client.DiscoverResourcesAsync(); }
+                catch (KubernetesApiException e) { thrown = e; }
+                await Assert.That(thrown).IsNotNull();
+                await Assert.That(thrown!.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+
+                // Let the core read finish (it is answered after the same delay), then collect.
+                await Task.Delay(TimeSpan.FromMilliseconds(500));
+            }
+
+            for (var i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+
+            await Assert.That(Volatile.Read(ref unobserved)).IsEqualTo(0);
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= OnUnobserved;
+        }
+    }
+
     /// <summary>
     /// A stand-in API server serving <c>/api/v1</c>, <c>/apis</c> and one resource list
     /// per group, each after a short delay, handling requests concurrently so that the
@@ -122,6 +166,10 @@ public class DiscoveryHttpTests
         private readonly int _groupCount;
         private readonly int? _failingGroup;
         private readonly bool _aggregated;
+        private readonly bool _notFoundEverywhere;
+
+        /// <summary>Part of every 404 this stub sends, so a test can tell its own failures apart.</summary>
+        public string NotFoundMarker { get; } = Guid.NewGuid().ToString("N");
         public ConcurrentBag<(string Path, string Accept)> Requests { get; } = [];
         public string Version { get; set; } = "v1.31.0";
         private readonly string _directory;
@@ -132,8 +180,9 @@ public class DiscoveryHttpTests
         // Each stub's own token, so a request meant for another stub is told apart (#279).
         private readonly string _token = LoopbackHttpListener.NewToken();
 
-        public SlowDiscoveryServer(int groupCount, int? failingGroup, bool aggregated = false)
+        public SlowDiscoveryServer(int groupCount, int? failingGroup, bool aggregated = false, bool notFoundEverywhere = false)
         {
+            _notFoundEverywhere = notFoundEverywhere;
             _groupCount = groupCount;
             _aggregated = aggregated;
             _failingGroup = failingGroup;
@@ -232,6 +281,8 @@ public class DiscoveryHttpTests
 
         private (HttpStatusCode Status, string Body) Route(string path)
         {
+            if (_notFoundEverywhere)
+                return (HttpStatusCode.NotFound, $$"""{"kind":"Status","code":404,"message":"not found {{NotFoundMarker}}"}""");
             if (path.TrimEnd('/') == "/version")
                 return (HttpStatusCode.OK, $$"""{"major":"1","minor":"31","gitVersion":"{{Version}}"}""");
             if (_aggregated && path is "/api" or "/apis")

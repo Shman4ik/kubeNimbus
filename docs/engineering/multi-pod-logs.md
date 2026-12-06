@@ -240,7 +240,13 @@ the verdict the chips printed was a true one: the connection closed while the co
 In the VM the sandbox runs inside the VM's own WSL and the app reaches it through WSL's
 localhost relay, which this machine does not have; that path is the suspect, and desktop check
 G-21 runs `kubectl logs -f` through it beside the pane to tell. The pane still does not reconnect on its own,
-for the reason above.
+for the reason above. G-21 passed in the 2026-10-25 run on the owner's desktop (#422: no chip ended
+in three minutes), which is the host path again, not the VM's relay. Since 1.1 every request asks
+for HTTP/2, so the follows of one client share one connection; `Live/QuietFollowLiveTests`
+(explicit, 150 s) asks the question again over it, with two follows of a quiet container and two
+of a chatty one through one `ClusterClient`, and on 2026-12-06 against the k3s v1.33.4 sandbox none
+of the four ended. Nothing on the host path closes a follow, then; the VM relay stays the only
+suspect, and G-21 run inside the VM is still what would settle it.
 
 **The one exception: a follow opened before its container started.** A real kubelet
 answers a follow requested between a container being *created* and *started* with a 200
