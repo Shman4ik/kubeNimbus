@@ -18,7 +18,7 @@
          until KubeconfigReader took the library's YAML layer off every code path we run;
          BannedSymbols.txt keeps it off. A bump here is still verified by the Core tests
          and by the unreachable-cluster launch check, both of which read a kubeconfig. -->
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.1" />
   </ItemGroup>
 
   <ItemGroup>
