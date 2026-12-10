@@ -51,7 +51,8 @@ for suite in KubeNimbus.Core.Tests KubeNimbus.App.Tests; do
   [[ -x "$exe" ]] || exe="$exe.exe"
   echo "== $suite"
   code=0
-  "$exe" "$@" || code=$?
+  # A fault nothing observes fails the run (#446).
+  "$exe" --fail-on-unobserved-task-exceptions "$@" || code=$?
   if [[ $code -eq 8 ]]; then
     if [[ $# -eq 0 ]]; then
       echo "!! $suite ran zero tests — treating that as a failure." >&2

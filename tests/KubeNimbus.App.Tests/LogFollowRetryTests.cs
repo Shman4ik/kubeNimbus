@@ -380,6 +380,135 @@ public class LogFollowRetryTests
     private static readonly ContainerRun GatedReleasedAndRunningRun =
         new(ContainerRunState.Running, null, null, "containerd://a", 0);
 
+    /// <summary>The gated pod with a UID: <paramref name="containerId"/> null is still gated, else running.</summary>
+    private static DynamicResource GatedWithUid(string uid, string? containerId) => Object(containerId is null
+        ? $$"""
+          {
+            "apiVersion": "v1", "kind": "Pod",
+            "metadata": { "name": "qa-gated", "namespace": "payments", "uid": "{{uid}}" },
+            "spec": { "containers": [ { "name": "model-server" } ] },
+            "status": { "phase": "Pending",
+              "conditions": [ { "type": "PodScheduled", "status": "False", "reason": "SchedulingGated" } ] }
+          }
+          """
+        : $$"""
+          {
+            "apiVersion": "v1", "kind": "Pod",
+            "metadata": { "name": "qa-gated", "namespace": "payments", "uid": "{{uid}}" },
+            "spec": { "nodeName": "worker-1", "containers": [ { "name": "model-server" } ] },
+            "status": { "phase": "Running",
+              "containerStatuses": [ { "name": "model-server", "ready": true, "restartCount": 0,
+                "containerID": "{{containerId}}", "state": { "running": {} } } ] }
+          }
+          """);
+
+    /// <summary>
+    /// The 1.1.0 QA run's G-17 (#441): the pane's row belongs to an earlier <c>qa-gated</c>, whose
+    /// container had run, and nothing updates it, while the pod by that name now is a new one held
+    /// by its gate. The empty range used to be judged against the old row and end "No lines in the
+    /// last 5 minutes." for good. The pod as read decides: the pane adopts the new pod, says it has
+    /// not started, and loads the range once a later read shows it running, Follow staying off.
+    /// </summary>
+    [Test]
+    public async Task Pod_detail_judges_an_empty_range_by_the_pod_recreated_under_its_name_and_loads_it_once_it_runs()
+    {
+        TestObjects.RedirectStores();
+        var row = new ResourceRowViewModel(GatedWithUid("old", "containerd://a"));
+        var detail = new PodDetailTabViewModel(null, row, _ => { }, (_, _) => Task.CompletedTask);
+        detail.IsFollowingLogs = false;
+        var generation = detail.LogGeneration;
+
+        detail.EndRangeLoad(generation, "model-server", atStart: GatedReleasedAndRunningRun,
+            new PodDetailTabViewModel.PodRead(GatedWithUid("new", null)));
+        await Assert.That(detail.LogStatus!).Contains("has not started");
+        await Assert.That(row.Resource.Uid).IsEqualTo("new");
+        await Assert.That(detail.IsDeleted).IsFalse();
+        await Assert.That(detail.IsWaitingForStart(generation, "model-server")).IsTrue();
+
+        // The pane's own watch of the pod: its first Added, still gated, changes nothing and keeps
+        // watching; the Modified that shows it running loads the range and ends the watch.
+        await Assert.That(detail.ApplyWatchedPod(generation, "model-server",
+            new ResourceEvent<DynamicResource>(ResourceEventType.Added, GatedWithUid("new", null)))).IsTrue();
+        await Assert.That(detail.LogGeneration).IsEqualTo(generation);
+        await Assert.That(detail.ApplyWatchedPod(generation, "model-server",
+            new ResourceEvent<DynamicResource>(ResourceEventType.Modified, GatedWithUid("new", "containerd://b")))).IsFalse();
+        await Assert.That(detail.LogGeneration).IsGreaterThan(generation);
+        await Assert.That(detail.IsFollowingLogs).IsFalse();
+    }
+
+    /// <summary>
+    /// The pod is deleted while its empty range waits, then recreated: the watch says it is gone,
+    /// keeps watching, and loads the range from the new pod once it runs.
+    /// </summary>
+    [Test]
+    public async Task Pod_detail_watch_says_a_deleted_pod_is_gone_and_picks_up_its_replacement()
+    {
+        TestObjects.RedirectStores();
+        var row = new ResourceRowViewModel(GatedWithUid("old", null));
+        var detail = new PodDetailTabViewModel(null, row, _ => { }, (_, _) => Task.CompletedTask);
+        detail.IsFollowingLogs = false;
+        var generation = detail.LogGeneration;
+        detail.EndRangeLoad(generation, "model-server", atStart: null);
+        await Assert.That(detail.IsWaitingForStart(generation, "model-server")).IsTrue();
+
+        await Assert.That(detail.ApplyWatchedPod(generation, "model-server",
+            new ResourceEvent<DynamicResource>(ResourceEventType.Deleted, GatedWithUid("old", null)))).IsTrue();
+        await Assert.That(detail.LogStatus!).Contains("the pod is gone");
+        await Assert.That(detail.IsDeleted).IsTrue();
+
+        await Assert.That(detail.ApplyWatchedPod(generation, "model-server",
+            new ResourceEvent<DynamicResource>(ResourceEventType.Added, GatedWithUid("new", "containerd://c")))).IsFalse();
+        await Assert.That(detail.IsDeleted).IsFalse();
+        await Assert.That(row.Resource.Uid).IsEqualTo("new");
+        await Assert.That(detail.LogGeneration).IsGreaterThan(generation);
+    }
+
+    /// <summary>A new pod under the name that already runs: the old run says nothing about it, so the range is asked again.</summary>
+    [Test]
+    public async Task Pod_detail_asks_an_empty_range_again_when_the_pod_was_recreated_and_runs()
+    {
+        TestObjects.RedirectStores();
+        var row = new ResourceRowViewModel(GatedWithUid("old", "containerd://a"));
+        var detail = new PodDetailTabViewModel(null, row, _ => { }, (_, _) => Task.CompletedTask);
+        detail.IsFollowingLogs = false;
+        var generation = detail.LogGeneration;
+
+        detail.EndRangeLoad(generation, "model-server", atStart: GatedReleasedAndRunningRun,
+            new PodDetailTabViewModel.PodRead(GatedWithUid("new", "containerd://b")));
+        await Assert.That(detail.LogGeneration).IsGreaterThan(generation);
+    }
+
+    /// <summary>No pod by the name any more: the pane says the pod is gone, never that the range is empty.</summary>
+    [Test]
+    public async Task Pod_detail_says_an_empty_range_of_a_pod_that_is_gone_is_the_pod_gone()
+    {
+        TestObjects.RedirectStores();
+        var row = new ResourceRowViewModel(GatedWithUid("old", "containerd://a"));
+        var detail = new PodDetailTabViewModel(null, row, _ => { }, (_, _) => Task.CompletedTask);
+        detail.IsFollowingLogs = false;
+        var generation = detail.LogGeneration;
+
+        detail.EndRangeLoad(generation, "model-server", atStart: GatedReleasedAndRunningRun,
+            new PodDetailTabViewModel.PodRead(null));
+        await Assert.That(detail.LogStatus!).Contains("the pod is gone");
+        await Assert.That(detail.IsDeleted).IsTrue();
+        await Assert.That(detail.IsWaitingForStart(generation, "model-server")).IsFalse();
+    }
+
+    /// <summary>A read that lost a race with the watch never sets a live row back.</summary>
+    [Test]
+    public async Task A_pod_read_behind_the_row_leaves_the_row_alone()
+    {
+        TestObjects.RedirectStores();
+        var running = GatedWithUid("same", "containerd://a");
+        var row = new ResourceRowViewModel(running);
+        var detail = new PodDetailTabViewModel(null, row, _ => { }, (_, _) => Task.CompletedTask);
+
+        var outcome = detail.AdoptPodRead(new PodDetailTabViewModel.PodRead(GatedWithUid("same", null)));
+        await Assert.That(outcome).IsEqualTo(PodDetailTabViewModel.PodReadOutcome.Unchanged);
+        await Assert.That(ReferenceEquals(row.Resource, running)).IsTrue();
+    }
+
     /// <summary>G-17 in the multi-pod pane: an empty range of an unscheduled pod reads "not started", so the watch picks it up.</summary>
     [Test]
     public async Task An_empty_range_of_a_pod_that_has_not_started_ends_the_source_not_started()

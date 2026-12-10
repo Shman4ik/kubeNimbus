@@ -55,7 +55,8 @@ foreach ($suite in 'KubeNimbus.Core.Tests', 'KubeNimbus.App.Tests') {
     if (-not (Test-Path $exe)) { $exe = "$exe.exe" }
 
     Write-Host "== $suite"
-    & $exe @RunnerArgs
+    # A task fault nothing observes fails the run (#446).
+    & $exe --fail-on-unobserved-task-exceptions @RunnerArgs
     $code = $LASTEXITCODE
     if ($code -eq 8) {
         if ($RunnerArgs.Count -eq 0) {

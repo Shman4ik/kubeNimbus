@@ -1489,6 +1489,7 @@ public sealed partial class PodDetailTabViewModel : InspectorTabViewModelBase, I
         {
             try
             {
+                var received = 0;
                 await foreach (var line in client.StreamPodLogsAsync(
                     PodNamespace, PodName, container.Name, follow: follow,
                     tailLines: SelectedLogRange.TailLines, sinceSeconds: SelectedLogRange.SinceSeconds,
@@ -1496,12 +1497,21 @@ public sealed partial class PodDetailTabViewModel : InspectorTabViewModelBase, I
                     responseReady: () => OnLogResponseReady(generation, token, follow),
                     cancellationToken: token))
                 {
+                    received++;
                     Enqueue(line);
                 }
 
                 if (!follow)
                 {
-                    await Dispatcher.UIThread.InvokeAsync(() => EndRangeLoad(generation, container.Name, atStart));
+                    // An empty range is judged against the pod as the server has it now, not the
+                    // row this pane holds, which goes stale while the list shows another kind (#441).
+                    var podNow = received == 0 ? await ReadPodForVerdictAsync(client, token) : null;
+                    await Dispatcher.UIThread.InvokeAsync(() => EndRangeLoad(generation, container.Name, atStart, podNow));
+                    if (received == 0)
+                    {
+                        await WatchUntilStartedAsync(generation, container.Name, client, token);
+                    }
+
                     return;
                 }
 
@@ -1633,7 +1643,17 @@ public sealed partial class PodDetailTabViewModel : InspectorTabViewModelBase, I
     /// the request was in flight is asked again at once; it cannot loop, because that request
     /// starts from a started container. Internal so the view-model tests can deliver the end.
     /// </summary>
-    internal void EndRangeLoad(int generation, string container, ContainerRun? atStart)
+    /// <remarks>
+    /// <paramref name="podNow"/> is the pod as read from the server once the range came back
+    /// empty (null when no read was made, as in the demo, or the read failed). The pane follows
+    /// its pod by name, and its row is only as fresh as the list that delivers it: a list moved
+    /// to another kind updates nothing, so a pod deleted and recreated under the same name left
+    /// the pane reading the old pod's started container, and the range ended "No lines in the
+    /// last 5 minutes." for good (#441, the 1.1.0 QA run's G-17). So the read decides: gone, and
+    /// the pane says the pod is gone and marks itself deleted; a new pod under the name, and the
+    /// pane adopts it (<see cref="AdoptPodRead"/>) and forgets the old run.
+    /// </remarks>
+    internal void EndRangeLoad(int generation, string container, ContainerRun? atStart, PodRead? podNow = null)
     {
         if (generation != _logGeneration)
         {
@@ -1643,6 +1663,18 @@ public sealed partial class PodDetailTabViewModel : InspectorTabViewModelBase, I
         FlushLogLines();
         if (_allLogLines.Count == 0)
         {
+            switch (podNow is { } read ? AdoptPodRead(read) : PodReadOutcome.Unchanged)
+            {
+                case PodReadOutcome.Gone:
+                    EndLogStream(generation, LogStreamEnd.Describe(container, atStart, null, podGone: true).Text,
+                        problem: false, keepStatus: true);
+                    return;
+                case PodReadOutcome.Recreated:
+                    // The run the request started from was the old pod's; the new pod's is unknown.
+                    atStart = null;
+                    break;
+            }
+
             var pod = _row.Resource.Raw;
             if (LogStreamEnd.DescribePod(pod, container, atStart) is (var text, _, NotStarted: true))
             {
@@ -1660,6 +1692,135 @@ public sealed partial class PodDetailTabViewModel : InspectorTabViewModelBase, I
         }
 
         EndLogStream(generation, "Selected range loaded — this is a snapshot.", problem: false);
+    }
+
+    /// <summary>
+    /// The pod as read from the server after an empty range: <see cref="Pod"/> is null when the
+    /// server has no pod by this name. A read that failed is no <see cref="PodRead"/> at all, and
+    /// the pane falls back on its row.
+    /// </summary>
+    internal sealed record PodRead(DynamicResource? Pod);
+
+    internal enum PodReadOutcome { Unchanged, Updated, Recreated, Gone }
+
+    private async Task<PodRead?> ReadPodForVerdictAsync(ClusterClient client, CancellationToken token)
+    {
+        try
+        {
+            return new PodRead(await client.ReadResourceAsync(ResourceDescriptor.Pods, PodNamespace, PodName, token));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The row is all the pane knows; it is judged against as before.
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Takes the pod as read into the pane's row when the row is behind on what matters here: a
+    /// different pod under the same name (the pane follows the name), or a container started by
+    /// the server's account and not yet by the row's. Never otherwise, so a read that lost a race
+    /// with the watch cannot set a live row back. Updating the row is what the watch would have
+    /// done, and <see cref="RefreshFromRow"/> runs from it, which starts an armed wait.
+    /// </summary>
+    internal PodReadOutcome AdoptPodRead(PodRead read)
+    {
+        if (read.Pod is not { } pod)
+        {
+            IsDeleted = true;
+            return PodReadOutcome.Gone;
+        }
+
+        var current = _row.Resource;
+        if (pod.Uid is { Length: > 0 } uid && !string.Equals(uid, current.Uid, StringComparison.Ordinal))
+        {
+            _row.Update(pod);
+            IsDeleted = false;
+            return PodReadOutcome.Recreated;
+        }
+
+        var container = _followWhenStarted?.Container ?? SelectedContainer?.Name;
+        if (container is not null
+            && !LogFollowRetry.HasStarted(PodDetails.ContainerRunOf(current.Raw, container))
+            && LogFollowRetry.HasStarted(PodDetails.ContainerRunOf(pod.Raw, container)))
+        {
+            _row.Update(pod);
+            return PodReadOutcome.Updated;
+        }
+
+        return PodReadOutcome.Unchanged;
+    }
+
+    /// <summary>
+    /// While an empty range waits for its container to start, watches this one pod (a selector
+    /// watch, <c>fieldSelector=metadata.name=…</c> in its namespace) and hands each event to
+    /// <see cref="ApplyWatchedPod"/>. The list's tick through <see cref="RefreshFromRow"/> only
+    /// reaches the pane while the list shows pods, and a row no list updates any more is how an
+    /// empty range waited for good (#441). The watch reconnects as every watch does (resume from
+    /// the last resourceVersion, relist on 410) and ends with the wait: the container started
+    /// (<see cref="StartLogs"/> opens a new generation, which cancels <paramref name="token"/>),
+    /// the reader moved on, or the pane closed (<see cref="StopLogs"/> cancels it too).
+    /// </summary>
+    private async Task WatchUntilStartedAsync(int generation, string container, ClusterClient client, CancellationToken token)
+    {
+        try
+        {
+            await foreach (var change in client.WatchResourceAsync(
+                               ResourceDescriptor.Pods, PodNamespace, cancellationToken: token,
+                               fieldSelector: $"metadata.name={PodName}"))
+            {
+                if (!await Dispatcher.UIThread.InvokeAsync(() => ApplyWatchedPod(generation, container, change)))
+                {
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The wait ended: the range started again, the reader moved on or the pane closed.
+        }
+        catch (Exception)
+        {
+            // The watch could not be opened at all (a 403 on watch, say): the list's tick is
+            // still there, as it was before this watch existed.
+        }
+    }
+
+    internal bool IsWaitingForStart(int generation, string container) =>
+        generation == _logGeneration && _streaming is null && _followWhenStarted?.Container == container;
+
+    /// <summary>
+    /// One event of <see cref="WatchUntilStartedAsync"/>, on the UI thread; false ends the watch.
+    /// A Deleted says the pod is gone but keeps watching, since a pod recreated under the name
+    /// arrives as an Added, which the pane adopts like any newer state of its pod. Internal so the
+    /// view-model tests can deliver the events.
+    /// </summary>
+    internal bool ApplyWatchedPod(int generation, string container, ResourceEvent<DynamicResource> change)
+    {
+        if (!IsWaitingForStart(generation, container))
+        {
+            return false;
+        }
+
+        switch (change.Type)
+        {
+            case ResourceEventType.Deleted:
+                AdoptPodRead(new PodRead(null));
+                LogStatus = LogStreamEnd.Describe(container, null, null, podGone: true).Text;
+                IsLogStatusProblem = false;
+                break;
+            case ResourceEventType.Added or ResourceEventType.Modified when change.Resource is { } pod:
+                if (AdoptPodRead(new PodRead(pod)) is PodReadOutcome.Recreated or PodReadOutcome.Updated)
+                {
+                    // What the list's tick would have run. The row's PropertyChanged posts it too,
+                    // and that second run finds the range already started and does nothing.
+                    RefreshFromRow();
+                }
+
+                break;
+        }
+
+        return IsWaitingForStart(generation, container);
     }
 
     /// <summary>

@@ -387,6 +387,35 @@ being empty. `LogFollowRetryTests` pins both panes; turning either check off tur
 (checked). The `Dispatcher` hop that delivers the end is not driven by a test and stays desktop
 check G-17.
 
+**An empty range is judged against the pod the server has, not the pane's row (#441, 1.1.0 QA
+run, G-17).** The check above read `_row.Resource.Raw`, and the row is only as fresh as the list
+that delivers it: a list moved to another kind updates no pod pane (the known gap in
+[aot-watch-and-discovery](aot-watch-and-discovery.md)). In an app that had been open for hours, an
+earlier `qa-gated` pod, whose container had run, was deleted and recreated under the same name while
+its pane stayed open; the range pick was judged against the old pod's started container and ended
+"No lines in the last 5 minutes.", and no watch tick ever re-armed it. **A pod pane follows its pod
+by name**, as its key already did, so pod detail now reads the pod once when a range comes back with
+no lines (`ReadPodForVerdictAsync`) and `AdoptPodRead` decides: no pod by the name, and the pane says
+"the pod is gone" and marks itself deleted; a new UID, and the pane takes the new pod into its row
+(`ResourceRowViewModel.Update`, what the watch would have done) and forgets the old run, so a new pod
+that already runs has its range asked again at once; the same pod whose container the server reports
+started and the row does not, and the row is brought forward. Nothing else is taken from the read, so
+a read that lost a race with the watch never sets a live row back. While the not-started wait is
+armed, the pane also watches that one pod (`WatchUntilStartedAsync`: `WatchResourceAsync` with
+`fieldSelector=metadata.name=<pod>` in its namespace, a selector watch, so it calls the client
+directly), because the list's tick that would re-arm it may never come. It is not a poll: hard rule 2
+leaves polling to `metrics.k8s.io`, which has no watch. Each event goes to the same method
+(`ApplyWatchedPod`): a Deleted says the pod is gone and keeps watching, because a pod recreated under
+the name arrives as an Added, which is adopted like a newer state of the pod. The watch reconnects the
+way every watch does, and it ends with the wait, on the pane's log token: the container starting
+opens a new generation, which cancels it, as do the reader moving on and the pane closing
+(`StopLogs`). A failed read falls back on the row, as before. `LogFollowRetryTests` pins this with a
+row of the old pod and reads and watch events of the new one
+(`Pod_detail_judges_an_empty_range_by_the_pod_recreated_under_its_name_and_loads_it_once_it_runs`,
+`Pod_detail_watch_says_a_deleted_pod_is_gone_and_picks_up_its_replacement` and three more). Ignoring
+the read and the watch's pod turns four of them red (checked). The read and the watch themselves are
+not driven by a test (the view-model tests have no client) and stay desktop check G-17.
+
 **A 404 for a pod that is gone is its end, in both panes (#332, #341).** The one rule:
 when a log request is answered 404, the pane reads the pod once, and
 `LogFollowRetry.IsPodGone` decides. The pod is gone, or carries a `deletionTimestamp`: the

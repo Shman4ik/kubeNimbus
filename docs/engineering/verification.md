@@ -134,6 +134,13 @@ suite reports zero tests (the runner's exit code 8) — unless a filter was pass
 only "every suite ran nothing" fails. Runner arguments pass through
 (`-RunnerArgs '--treenode-filter','/*/*/DemoRowsTests/*'`, or after `--` in bash).
 
+**A task fault nothing observes fails the run** (#446). Both scripts and both CI test steps
+pass TUnit's `--fail-on-unobserved-task-exceptions`. The 1.1.0 release branch's App suite
+passed 898 of 898 and then printed "1 unobserved task exception occurred during the test
+session" (discovery's core read, left in flight when the legacy `/apis` read threw), which
+nothing turned red. Both suites passed with the flag on 2026-12-06, against the sandbox, with
+no unobserved fault left.
+
 ### Tests that failed once under shared load (#279)
 
 The 2026-10 backlog sweep ran a worktree's suite per bundle on one machine at once, and a
