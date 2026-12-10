@@ -81,3 +81,15 @@ reviews only, so most say "Not checked".
   added as a column. Three rows are new: *edit a Secret's values*, *guard against acting
   on the wrong cluster*, *talk to the cluster through an AI agent*. Rows "find why one pod
   is broken" and "browse CRDs" for Lens and Headlamp carry August evidence.
+- **2026-12-06 (delta since 2026-11-14, partial; not re-verified in the rows above)** —
+  FreeLens [v2.1.0](https://github.com/freelensapp/freelens/releases/tag/v2.1.0) (2026-11-21):
+  combined logs per workload, ephemeral-container Debug, Secret certificate details, copy
+  buttons for values, themes, cluster icon label/colour, Helm releases read from the API,
+  Google Managed Prometheus metrics. Aptakube
+  [1.23.0/1.23.1](https://github.com/aptakube/aptakube/releases) (2026-11-18/26): Files tab
+  (browse, preview, tail-follow, tar download of a container's files), Workspaces (a saved set of
+  contexts connected at once), requests/limits columns, Windows ARM64. KubeUI
+  [v1.9.0](https://github.com/IvanJosipovic/KubeUI/releases) (2026-12-02). Kunobi 2.0.0-rc.16
+  to rc.20 (pre-releases, November). Headlamp: no release after v0.46.0 (2026-10-15); k9s none
+  after v0.51.0. Lens not re-checked. Pod file browser is the first job where two competitors
+  now ship it (kubeNimbus: [#205](https://github.com/Shman4ik/kubeNimbus/issues/205), open).

@@ -18,8 +18,8 @@ because the app's interface is English only. "What's new" is not translated, so 
 changes one text, not seven. A change to any other translated field here changes the six files in
 the same PR.
 
-**"What's new" was written for 1.0.0** (2026-10-25) and describes the changes since 0.8.0 that a
-Windows user sees; checked on 2026-10-26 against the v1.0.0 release notes, 1,174 of 1,500
+**"What's new" was written for 1.2.0** (2026-12-10) and describes the changes since 1.1.0 that a
+Windows user sees; checked on 2026-12-10 against the v1.2.0 release notes, 827 of 1,500
 characters. The rest of the listing was written for 0.7.0, with its closing line added on
 2026-10-12 (the pgNimbus cross-mention; both listings carry one), and describes the whole app.
 (0.4.0 was submitted and failed certification on policy 10.5.1, below,
@@ -71,11 +71,9 @@ data-collection answers stay as they are (no data is collected).
 ## What's new in this version
 
 ```text
-1.1: Connecting takes about half as long over a slow link. kubeNimbus now talks to the cluster over HTTP/2, as kubectl does, so a connect and all of its live lists share one connection. The Applications list starts reading as soon as the cluster answers, and the namespace list arrives with that first answer. A connection that stops answering is now noticed within about 45 seconds, and its lists reconnect.
+1.2: Make a cluster read-only. Right-click its tab, or use the command palette, and every action that would change it is disabled with a tooltip that says why: delete, scale, restart, apply, cordon, drain, Argo CD sync and exec. Logs, events, metrics and the YAML view keep working, and kubeNimbus refuses the request itself, so a stray click cannot change a production cluster. A lock on the tab shows it. The switch is off until you turn it on.
 
-Fixed: the Events tab of a pod, node, Service or Ingress showed "×0" and a UTC time for an event that had happened many times. It now counts and dates the event as the Events list does. Logs of a pod opened as it starts now wait for it instead of showing an error. On an application's page, the Restart, Sync and Edit YAML buttons no longer move when the Open in Argo CD link appears.
-
-If kubeNimbus starts slowly for you, set KUBENIMBUS_STARTUP_TRACE to a file path, and it writes how long each step of the start took.
+Fixed: the list no longer blanks after a laptop sleep or a VPN drop, and Refresh keeps your selected row. A pod pane says when its pod was deleted, and a log range picked after a pod was recreated no longer says "No lines" for good. A drain or a bulk delete keeps its progress strip when you switch lists. Kubeconfig files that use YAML merge keys are read as kubectl reads them.
 ```
 
 ## Short description

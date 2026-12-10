@@ -11,12 +11,38 @@ it as the GitHub Release body, so headings must match tags exactly
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-10
+
+A cluster can be made read-only, so a stray click cannot change it. The list no longer blanks
+after a sleep or a VPN drop, a pod's log range survives the pod being recreated, and the app now
+runs on .NET 11.
+
+### Added
+
+- **Read-only contexts.** Right-click a cluster's tab (or use the command palette) to make that
+  cluster read-only, and every action that would change it is disabled with a tooltip that says
+  why: delete, scale, rollout restart, apply, cordon, drain, CronJob actions, Argo CD sync, exec,
+  debug containers and the hand-offs that start `kubectl exec` in your own terminal. Logs, events,
+  metrics, the YAML view, copy and port-forward keep working. kubeNimbus also refuses the request
+  itself before anything reaches the cluster, and a small lock after the cluster's name on its
+  tab shows the state. The switch is off for every cluster until you turn it on, and it is
+  remembered by context name (#464).
+
 ### Changed
 
-- .NET 11 (SDK 11.0.100), Avalonia 12.2.1, TUnit 1.90.6 and SvcSystems.UI.Terminal 2.3.4.
+- .NET 11 (SDK 11.0.100), Avalonia 12.2.1, TUnit 1.90.6, SvcSystems.UI.Terminal 2.3.5 and
+  KubernetesClient.Aot 21.0.41.
 
 ### Fixed
 
+- **A log range picked after a pod was recreated no longer says "No lines" for good.** When a pod
+  was deleted and recreated under the same name while its pane stayed open, picking a range such
+  as "Last 5 minutes" showed "No lines in the last 5 minutes." for ever. The pane now checks the
+  pod the cluster has: it waits for the new pod to start and then loads the range, or says that
+  the pod is gone (#441).
+- **A cluster that serves no discovery no longer leaves a stray error behind.** The read of the
+  core API's resource list could fail with nobody waiting for it, which a debugger showed as an
+  unhandled task error. Nothing was visible in the app (#446).
 - **The list no longer blanks after a laptop sleep or a VPN drop.** When the watch had been away
   longer than the cluster keeps its history, the list emptied, showed the spinner and lost the
   selected row before filling in again. It now stays on screen and only the objects that
@@ -1473,7 +1499,8 @@ First public release. Everything below is new.
 - Usage history is session-scoped and bounded at 30 minutes by design. Long-range
   metrics history is a non-goal — that's Prometheus's job.
 
-[Unreleased]: https://github.com/Shman4ik/kubeNimbus/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Shman4ik/kubeNimbus/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.0.0
 [0.8.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v0.8.0

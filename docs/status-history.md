@@ -3347,3 +3347,25 @@ now lets whichever request hears the transport failure first fail the connect: 2
 three runs, with the same failure view. Verified: `TransportFailureTests` (5) and the App suite
 (898). Not measured: an address that does not answer at all (about 21 s per attempt on Windows),
 where the same doubling applied.
+
+### Read-only contexts (2026-12-06, #464)
+
+A per-context read-only switch, stored as `AppSettings.ReadOnlyContexts` (context names only, off
+by default for every context) and flipped from the cluster tab's right-click menu or the palette.
+The UI disables every changing action with a tooltip that says why, and `ClusterClient.IsReadOnly`
+makes `SendRequestAsync` throw `ReadOnlyClusterException` for anything but a read or a review
+request that creates nothing, before a credential plugin runs; `ExecAsync` refuses too. Verified by
+a build with no warnings, both suites (Core 1158 passed, 17 skipped because the live cluster was not
+reachable; App 920 of 920), mutation checks on the client refusal and the delete gate, the
+`cluster-tab-read-only` harness scenario, and all 18 published screenshots re-rendered byte-identical.
+Unverified: the ten desktop checks (QA VM), the live cluster and a local NativeAOT publish.
+
+### Discovery's stray reads, and an empty log range after a recreate (2026-12-06, #446, #441, #368)
+
+#446: `DiscoverResourcesAsync` now observes the request it stops waiting for, and both suites and CI
+run with TUnit's `--fail-on-unobserved-task-exceptions`. #441: pod detail judges an empty range by a
+read of the pod, adopts a pod recreated under its name, and watches that one pod while it waits for
+a start. #368: no defect found; four follows over one HTTP/2 client stayed open for 150 s against
+the sandbox (`QuietFollowLiveTests`, explicit), and the issue stays open until G-21 runs inside the
+QA VM. Verified: Core 1127 passed and 17 skipped, App 917 of 917, mutation checks on both fixes.
+Unverified: the pod read and the pod watch in a running app (desktop checks 1 and 2).
