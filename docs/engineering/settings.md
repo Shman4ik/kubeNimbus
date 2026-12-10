@@ -115,7 +115,11 @@ and Changes (confirm before deleting, preview before applying). General and Appe
 come first in both apps so that the two settings both apps have, the shortcut modifier and
 the theme, sit under the same tab names. A tab carries section headers only when it holds
 more than one group. A new setting goes on one of the four tabs, never a fifth tab for a
-single card. Three things are load-bearing:
+single card. The one exception so far is a per-context fact: `ReadOnlyContexts` (#464) is
+flipped where the context is, on its tab's right-click menu and in the palette, like the
+environment correction in `workspace.json`, because a list of context names with checkboxes on
+the preferences page would be a second cluster switcher ([read-only-contexts](read-only-contexts.md)).
+Three things are load-bearing:
 
 - **The strip is nimbusUi's `TabControl.capsule`**, the full-width capsule pgNimbus's
   sidebar switch uses, moved into `shared/nimbusUi` for this (it was pgNimbus's

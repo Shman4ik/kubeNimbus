@@ -170,6 +170,28 @@ public static class CommandCatalog
         },
         new()
         {
+            // #464: the read-only switch, per kubeconfig context. Offered for the cluster in
+            // front, whichever way it is set; the cluster tab's right-click menu carries it too.
+            Id = CommandId.MakeReadOnly,
+            Title = "Make this cluster read-only",
+            CheatTitle = "Make a cluster read-only, or allow changes again",
+            Category = CommandCategory.Clusters,
+            IconKey = "LockIconGeometry",
+            // The sheet's row covers both directions: the tab's menu item is one check.
+            GestureNote = "Right-click a cluster tab",
+            Surfaces = CommandSurface.Palette | CommandSurface.CheatSheet,
+        },
+        new()
+        {
+            Id = CommandId.AllowChanges,
+            Title = "Allow changes on this cluster",
+            CheatTitle = "Turn a cluster's read-only switch off",
+            Category = CommandCategory.Clusters,
+            IconKey = "PencilIconGeometry",
+            Surfaces = PaletteOnly,
+        },
+        new()
+        {
             Id = CommandId.ToggleFleetView,
             Title = "Fleet view: aggregate across all clusters",
             CheatTitle = "Aggregate one kind across every connected cluster",

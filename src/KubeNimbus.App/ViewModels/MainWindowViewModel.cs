@@ -129,6 +129,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>Recently opened context names, newest first. Persisted.</summary>
     private readonly List<string> _recent = [];
 
+    /// <summary>
+    /// Context names the user has made read-only (#464). A mirror of
+    /// <c>AppSettings.ReadOnlyContexts</c>, written through <see cref="SetReadOnly"/>.
+    /// </summary>
+    private readonly HashSet<string> _readOnlyContexts = new(StringComparer.Ordinal);
+
     /// <summary>Context name → user-assigned environment, overriding the name guess. Persisted.</summary>
     private readonly Dictionary<string, ClusterEnvironment> _environmentOverrides = new(StringComparer.Ordinal);
 
@@ -429,6 +435,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 tab.Environment = EnvironmentFor(tab.Context);
 
+                // The read-only switch (#464), at the same seam for the same reason.
+                tab.IsReadOnly = IsReadOnly(tab.Context);
+
                 // Same seam, same reason: the advanced view is global, so a tab from
                 // anywhere — including one the screenshot harness built by hand —
                 // has to arrive carrying it. Value first, then the write-back, so
@@ -492,6 +501,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         _pinned.Clear();
         _pinned.AddRange(settings.PinnedContexts ?? []);
+
+        _readOnlyContexts.Clear();
+        _readOnlyContexts.UnionWith(preferences.ReadOnlyContexts);
 
 #pragma warning disable MVVMTK0034
         _mode = Enum.TryParse<ShellMode>(settings.ShellMode, ignoreCase: true, out var mode) ? mode : ShellMode.Applications;
@@ -560,6 +572,39 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         SaveWorkspace();
         Switcher.Refresh();
+    }
+
+    /// <summary>Whether a context is read-only (#464). Off unless the user turned it on, production included.</summary>
+    public bool IsReadOnly(ClusterContext context) => _readOnlyContexts.Contains(context.Name);
+
+    /// <summary>
+    /// Turns a context's read-only switch on or off (#464): persisted in <c>settings.json</c>
+    /// through <see cref="App.Update"/>, and applied at once to every open tab on that context,
+    /// whose client then refuses writes too.
+    /// </summary>
+    public void SetReadOnly(ClusterContext context, bool readOnly)
+    {
+        var name = context.Name;
+        if (readOnly)
+        {
+            _readOnlyContexts.Add(name);
+        }
+        else
+        {
+            _readOnlyContexts.Remove(name);
+        }
+
+        App.Update(s => s with
+        {
+            ReadOnlyContexts = readOnly
+                ? [.. s.ReadOnlyContexts.Where(n => n != name), name]
+                : [.. s.ReadOnlyContexts.Where(n => n != name)],
+        });
+
+        foreach (var tab in Tabs.Where(t => t.Context.Name == name))
+        {
+            tab.IsReadOnly = readOnly;
+        }
     }
 
     public bool IsPinned(string contextName) => _pinned.Contains(contextName, StringComparer.Ordinal);
@@ -1428,6 +1473,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 () => terminalTab.Terminal.OpenInTerminalCommand.Execute(null));
         }
 
+        // The read-only switch (#464), offered the way it can be flipped for the cluster in front:
+        // one row, named for what it does. The demo cluster takes it too; it only disables more.
+        if (SelectedTab is { } readOnlyTab)
+        {
+            var makeReadOnly = !readOnlyTab.IsReadOnly;
+            yield return Catalog(
+                makeReadOnly ? CommandId.MakeReadOnly : CommandId.AllowChanges,
+                makeReadOnly
+                    ? $"Disable every action that changes {readOnlyTab.Header}: delete, scale, restart, apply, exec, drain, sync"
+                    : $"Turn {readOnlyTab.Header}'s read-only switch off, so its changing actions work again",
+                () => SetReadOnly(readOnlyTab.Context, makeReadOnly));
+        }
+
         // The answer to an expired session, by name: re-read the kubeconfig, re-run the
         // credential plugin, restart the list. Only where it can run (not the demo tab,
         // not mid-connect) — a palette row that refuses is worse than no row.
@@ -1650,8 +1708,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 yield return Catalog(CommandId.PreviousLogs, $"{where} · the crashed instance",
                     () => rowTab.OpenPreviousLogsCommand.Execute(null));
 
-                yield return Catalog(CommandId.Exec, where,
-                    () => rowTab.ExecIntoSelectedCommand.Execute(null));
+                // Not on a read-only cluster (#464): a palette row that refuses is worse than none.
+                if (rowTab.CanExecIntoSelected)
+                {
+                    yield return Catalog(CommandId.Exec, where,
+                        () => rowTab.ExecIntoSelectedCommand.Execute(null));
+                }
 
                 yield return Catalog(CommandId.PortForward, where,
                     () => rowTab.PortForwardSelectedCommand.Execute(null));

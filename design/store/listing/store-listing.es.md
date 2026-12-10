@@ -34,7 +34,7 @@ Inspecciona sin salir de la aplicación
 Revisa los cambios antes de aplicarlos
 • Edición de YAML con server-side apply, validación estricta de campos y una vista previa con dry-run que pregunta al servidor de la API qué haría un cambio antes de aplicarlo.
 • Pega un manifiesto para crear un recurso nuevo. Selecciona varios recursos para eliminarlos de una vez con una sola confirmación.
-• Escalar, rollout restart, eliminar, cordon y drain. Un reinicio, un drain y una eliminación solo se ejecutan tras una confirmación que nombra el objetivo, y eliminar en un clúster de producción siempre pide confirmación; en los demás puedes desactivar la confirmación de eliminar. Escalar pide primero el nuevo número de réplicas.
+• Escalar, rollout restart, eliminar, cordon y drain. Un reinicio, un drain y una eliminación solo se ejecutan tras una confirmación que nombra el objetivo, y eliminar en un clúster de producción siempre pide confirmación; en los demás puedes desactivar la confirmación de eliminar. Escalar pide primero el nuevo número de réplicas. Marca un clúster como de solo lectura y toda acción que lo cambiaría queda desactivada.
 
 Herramientas de Kubernetes, juntas
 • Explora releases de Helm, sus values, manifiestos e historial de revisiones directamente desde el clúster, sin necesidad del binario de Helm.

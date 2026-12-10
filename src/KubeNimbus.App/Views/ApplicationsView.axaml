@@ -213,18 +213,18 @@
               <ContextMenu Name="AppRowMenu">
                 <MenuItem Header="Open" Command="{Binding OpenSelectedCommand}" InputGesture="Enter" />
                 <Separator IsVisible="{Binding SelectedIsArgo}" />
-                <MenuItem Header="Sync" Command="{Binding SyncSelectedCommand}" IsVisible="{Binding SelectedIsArgo}">
+                <MenuItem Header="Sync" Command="{Binding SyncSelectedCommand}" IsVisible="{Binding SelectedIsArgo}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding WriteActionTip}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource SyncIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Sync with prune…" Command="{Binding SyncSelectedWithPruneCommand}"
-                          IsVisible="{Binding SelectedIsArgo}" />
-                <MenuItem Header="Refresh from Git" Command="{Binding RefreshSelectedCommand}" IsVisible="{Binding SelectedIsArgo}" />
+                          IsVisible="{Binding SelectedIsArgo}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding WriteActionTip}" />
+                <MenuItem Header="Refresh from Git" Command="{Binding RefreshSelectedCommand}" IsVisible="{Binding SelectedIsArgo}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding WriteActionTip}" />
                 <MenuItem Header="Terminate sync…" Command="{Binding TerminateSelectedSyncCommand}"
-                          IsVisible="{Binding SelectedIsArgo}" />
+                          IsVisible="{Binding SelectedIsArgo}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding WriteActionTip}" />
                 <Separator />
-                <MenuItem Header="Restart…" Command="{Binding RestartSelectedCommand}" />
+                <MenuItem Header="Restart…" Command="{Binding RestartSelectedCommand}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding WriteActionTip}" />
                 <MenuItem Header="Show in Resources" Command="{Binding ShowSelectedInResourcesCommand}" />
                 <MenuItem Header="Copy name" Command="{Binding CopySelectedNameCommand}" />
               </ContextMenu>

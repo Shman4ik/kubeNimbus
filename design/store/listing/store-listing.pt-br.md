@@ -34,7 +34,7 @@ Inspecione sem sair do app
 Revise as alterações antes de aplicá-las
 • Edição de YAML com server-side apply, validação estrita de campos e uma prévia de dry-run que pergunta ao servidor de API o que uma alteração faria antes de ela acontecer.
 • Cole um manifesto para criar um novo recurso. Selecione vários recursos e exclua-os em lote com uma única confirmação.
-• Scale, rollout restart, exclusão, cordon e drain. Um restart, um drain e uma exclusão só são executados após uma confirmação que nomeia o alvo, e uma exclusão em um cluster de produção sempre pede confirmação; nos demais, você pode desativar a confirmação de exclusão. O Scale pergunta primeiro o novo número de réplicas.
+• Scale, rollout restart, exclusão, cordon e drain. Um restart, um drain e uma exclusão só são executados após uma confirmação que nomeia o alvo, e uma exclusão em um cluster de produção sempre pede confirmação; nos demais, você pode desativar a confirmação de exclusão. O Scale pergunta primeiro o novo número de réplicas. Deixe um cluster somente leitura, e toda ação que o alteraria fica desativada.
 
 Ferramentas do Kubernetes, juntas
 • Navegue por releases do Helm, valores, manifestos e histórico de revisões direto do cluster, sem precisar do binário do Helm.

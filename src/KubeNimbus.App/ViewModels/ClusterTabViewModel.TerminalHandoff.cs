@@ -15,7 +15,7 @@ public sealed partial class ClusterTabViewModel
     /// tab's cluster, and this tab's context would pin the wrong one. The demo cluster is not
     /// gated here; it refuses in place with its reason (the demo section's rule 5).
     /// </summary>
-    public bool CanExecInMyTerminal => IsPodRowSelected && !IsFleetView;
+    public bool CanExecInMyTerminal => IsPodRowSelected && !IsFleetView && !IsReadOnly;
 
     /// <summary>
     /// The row menu shows "Node shell in my terminal" for this row: a node that is not a Windows
@@ -30,7 +30,7 @@ public sealed partial class ClusterTabViewModel
         && ExecShells.FromNode(row.Resource.Raw) != PodOperatingSystem.Windows;
 
     /// <inheritdoc cref="OffersNodeShellOnRow"/>
-    public bool CanNodeShellInMyTerminal => !HasMultipleSelection && OffersNodeShellOnRow;
+    public bool CanNodeShellInMyTerminal => !HasMultipleSelection && !IsReadOnly && OffersNodeShellOnRow;
 
     /// <summary><c>kubectl exec -it</c> into the selected pod's default container, in the machine's terminal.</summary>
     [RelayCommand(CanExecute = nameof(CanExecInMyTerminal))]

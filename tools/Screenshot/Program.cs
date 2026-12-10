@@ -187,6 +187,10 @@ var scenarios = new (string Name, Func<Control> Build)[]
     ("cluster-tab-pod-detail-usage-unavailable", () => HostInMainWindow(ClusterTabScenarios.PodDetailUsageUnavailable())),
     ("cluster-tab-pod-detail-usage-unset", () => HostInMainWindow(ClusterTabScenarios.PodDetailUsageUnset())),
     ("cluster-tab-yaml-editor", () => HostInMainWindow(ClusterTabScenarios.YamlEditor())),
+    // #464: the same tab and editor on a read-only cluster — the lock on the tab, Apply and
+    // Delete off and saying why. The switch is set after the shell has stamped its saved
+    // (default-off) value on the tab, the way a tab gets it when the user flips it.
+    ("cluster-tab-read-only", ReadOnlyWindow),
     ("cluster-tab-yaml-delete-production", () => HostInMainWindow(ClusterTabScenarios.YamlEditorDeleteProduction())),
     ("cluster-tab-yaml-editor-maximized", () => HostInMainWindow(ClusterTabScenarios.YamlEditorMaximized())),
     // #270: metadata.managedFields out of the text by default, and back with the chip pressed.
@@ -715,6 +719,7 @@ void Capture(string name, ThemeVariant theme, Func<Control> build, bool again = 
     if (name == "applications-row-menu") ApplicationsChecks.RowMenu(window);
     if (name == "ux-port-forwards-row-menu") RowMenuChecks.PortForwards(window);
     if (name == "ux-helm-row-menu") RowMenuChecks.HelmReleases(window);
+    if (name == "cluster-tab-read-only") ReadOnlyChecks.Tab(window);
     if (name == "ux-argo-resources-row-menu") RowMenuChecks.ArgoResources(window);
     if (name == "ux-hotkey-scheme") KeyboardChecks.HotkeyScheme(window);
     if (name == "ux-overlay-focus") UxInteractionChecks.OverlayTakesFocus(window);
@@ -886,6 +891,14 @@ static Control HostInMainWindow(ClusterTabViewModel tab, int height = 800, int w
     vm.Tabs.Add(tab);
     vm.SelectedTab = tab;
     vm.IsAdvancedView = advanced;
+    return window;
+}
+
+static Control ReadOnlyWindow()
+{
+    var tab = ClusterTabScenarios.YamlEditor();
+    var window = HostInMainWindow(tab);
+    tab.IsReadOnly = true;
     return window;
 }
 

@@ -20,6 +20,7 @@ follows the platform by default and can be forced either way in Preferences → 
 | New cluster tab | Ctrl+T | ⌘T |
 | Close cluster tab | Ctrl+W | ⌘W |
 | Correct a cluster's environment colour | Right-click a cluster tab | Right-click a cluster tab |
+| Make a cluster read-only, or allow changes again | Right-click a cluster tab | Right-click a cluster tab |
 | Reorder cluster tabs | Drag tab | Drag tab |
 
 ## Resources

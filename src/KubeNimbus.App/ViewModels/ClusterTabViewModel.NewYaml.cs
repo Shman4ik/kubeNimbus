@@ -13,7 +13,7 @@ public sealed partial class ClusterTabViewModel
     /// Only with an API server to apply to: not on the demo cluster (there is nothing to
     /// create on), and not before the tab has connected.
     /// </summary>
-    public bool CanCreateFromYaml => Client is not null && !IsDemo;
+    public bool CanCreateFromYaml => Client is not null && !IsDemo && !IsReadOnly;
 
     /// <summary>
     /// The namespace a new namespaced object without one goes to: the list's own namespace

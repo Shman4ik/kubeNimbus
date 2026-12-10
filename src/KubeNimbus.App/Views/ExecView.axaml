@@ -62,8 +62,8 @@
         </Button>
         <!-- FEAT-17: the same container in the machine's own terminal, through kubectl exec
              with this cluster pinned. One icon on the existing row, not a row of its own. -->
-        <Button Classes="toolbar" Padding="6" Command="{Binding OpenInMyTerminalCommand}"
-                ToolTip.Tip="Open this session in your terminal (kubectl exec -it, this cluster pinned)">
+        <Button Classes="toolbar" Padding="6" Command="{Binding OpenInMyTerminalCommand}" ToolTip.ShowOnDisabled="True"
+                ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Open this session in your terminal (kubectl exec -it, this cluster pinned)'}">
           <PathIcon Data="{StaticResource OpenInNewIconGeometry}" Width="14" Height="14" />
         </Button>
       </StackPanel>
@@ -106,7 +106,7 @@
                              ToolTip.Tip="Any image with a shell. The default is BusyBox 1.37 from Docker Hub (4 MB), pinned to its digest; an air-gapped cluster needs its own mirror here." />
                   </StackPanel>
                   <Button Grid.Column="1" Classes="accent" Margin="8,0,0,0" VerticalAlignment="Bottom"
-                          Content="Start debug container" Command="{Binding StartDebugContainerCommand}" />
+                          Content="Start debug container" Command="{Binding StartDebugContainerCommand}" ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding WriteActionTip}" />
                 </Grid>
               </StackPanel>
             </Border>

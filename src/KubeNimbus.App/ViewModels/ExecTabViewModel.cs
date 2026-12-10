@@ -209,7 +209,17 @@ public sealed partial class ExecTabViewModel : InspectorTabViewModelBase
     public bool IsDebugOfferVisible =>
         IsLive && IsShellMissing && !IsStartingDebugContainer && _operatingSystem != PodOperatingSystem.Windows;
 
-    private bool CanStartDebugContainer() => IsDebugOfferVisible && !string.IsNullOrWhiteSpace(DebugImage);
+    private bool CanStartDebugContainer() => IsDebugOfferVisible && !IsReadOnly && !string.IsNullOrWhiteSpace(DebugImage);
+
+    /// <summary>Handing kubectl exec to the machine's terminal starts a write path, so not on a read-only cluster (#464).</summary>
+    private bool CanOpenInMyTerminal => IsLive && !IsReadOnly;
+
+    /// <inheritdoc />
+    protected override void OnReadOnlyChanged()
+    {
+        StartDebugContainerCommand.NotifyCanExecuteChanged();
+        OpenInMyTerminalCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>What an empty shell box will try, for its placeholder.</summary>
     public string ShellPlaceholder => _operatingSystem switch
@@ -808,7 +818,7 @@ public sealed partial class ExecTabViewModel : InspectorTabViewModelBase
     /// cluster" pins it. Fires on the click: an exec changes nothing on the cluster, and the
     /// session here is left as it is.
     /// </summary>
-    [RelayCommand(CanExecute = nameof(IsLive))]
+    [RelayCommand(CanExecute = nameof(CanOpenInMyTerminal))]
     private async Task OpenInMyTerminalAsync()
     {
         if (_client is not { } client)

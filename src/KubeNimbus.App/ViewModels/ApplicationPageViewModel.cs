@@ -569,6 +569,27 @@ public sealed partial class ApplicationPageViewModel : ObservableObject
         UpdateLogState();
     }
 
+    /// <summary>The tab's read-only switch moved (#464): the page's Restart and Sync buttons re-ask.</summary>
+    internal void NotifyReadOnlyChanged()
+    {
+        if (_list.Tab.IsReadOnly && PendingAction is { IsWorking: false, IsDone: false })
+        {
+            PendingAction = null;
+        }
+
+        OnPropertyChanged(nameof(CanRestart));
+        OnPropertyChanged(nameof(CanSync));
+        OnPropertyChanged(nameof(CanTerminateSync));
+        OnPropertyChanged(nameof(WriteActionTip));
+        RestartCommand.NotifyCanExecuteChanged();
+        SyncCommand.NotifyCanExecuteChanged();
+        SyncWithPruneCommand.NotifyCanExecuteChanged();
+        TerminateSyncCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>The tooltip of the page's changing buttons: the read-only sentence, or null to keep each one's own.</summary>
+    public string? WriteActionTip => _list.Tab.IsReadOnly ? ClusterTabViewModel.ReadOnlyTip : null;
+
     private readonly Dictionary<string, FindingViewModel> _findingsByKey = new(StringComparer.Ordinal);
 
     private List<FindingViewModel> SyncFindings(IReadOnlyList<Finding> findings)

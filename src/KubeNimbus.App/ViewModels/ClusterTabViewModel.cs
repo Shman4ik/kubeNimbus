@@ -123,6 +123,12 @@ public sealed partial class ClusterTabViewModel : ObservableObject, IAsyncDispos
         {
             _client = value;
 
+            // The read-only switch travels with the tab, whichever client it holds (#464).
+            if (value is not null)
+            {
+                value.IsReadOnly = IsReadOnly;
+            }
+
             // New YAML… needs an API server to apply to, and the menu item bound to it is
             // created before the connect lands.
             OnPropertyChanged(nameof(CanCreateFromYaml));
@@ -1010,6 +1016,8 @@ public sealed partial class ClusterTabViewModel : ObservableObject, IAsyncDispos
             else
             {
                 client = created = await ClusterClient.ConnectAsync(Context);
+                // Before any request: the read-only switch holds from the first byte (#464).
+                client.IsReadOnly = IsReadOnly;
             }
 
             // The kubeconfig read, the CA and the exec plugin's one run (#283).

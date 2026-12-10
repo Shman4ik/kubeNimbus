@@ -232,6 +232,29 @@ public sealed partial class YamlEditorTabViewModel : InspectorTabViewModelBase
     /// </summary>
     private bool HasLiveTarget => IsLive && (!IsNewDocument || _hasAppliedTarget);
 
+    /// <summary>Apply and its confirmations: a live cluster that is not read-only (#464).</summary>
+    private bool MayWrite => IsLive && !IsReadOnly;
+
+    /// <summary>Delete and its confirmation: an object on a live cluster that is not read-only (#464).</summary>
+    private bool MayDelete => HasLiveTarget && !IsReadOnly;
+
+    /// <inheritdoc />
+    protected override void OnReadOnlyChanged()
+    {
+        if (IsReadOnly)
+        {
+            // A confirm already on screen would otherwise stay one click from a refused write.
+            IsConfirmingDelete = false;
+        }
+
+        OnPropertyChanged(nameof(ApplyButtonTip));
+        ApplyCommand.NotifyCanExecuteChanged();
+        ForceApplyCommand.NotifyCanExecuteChanged();
+        ConfirmPreviewCommand.NotifyCanExecuteChanged();
+        RequestDeleteCommand.NotifyCanExecuteChanged();
+        ConfirmDeleteCommand.NotifyCanExecuteChanged();
+    }
+
     public YamlEditorTabViewModel(
         ClusterClient? client, ResourceDescriptor descriptor, string? @namespace, string name, string initialYaml,
         string clusterName = "")
@@ -758,7 +781,7 @@ public sealed partial class YamlEditorTabViewModel : InspectorTabViewModelBase
     /// same reason, as the delete confirm.
     /// </para>
     /// </summary>
-    [RelayCommand(CanExecute = nameof(IsLive))]
+    [RelayCommand(CanExecute = nameof(MayWrite))]
     private async Task ApplyAsync()
     {
         var preview = App.LoadSettings().PreviewApplies;
@@ -792,7 +815,9 @@ public sealed partial class YamlEditorTabViewModel : InspectorTabViewModelBase
     /// </summary>
     public string ApplyButtonLabel => PreviewsApplies ? "Review…" : "Apply";
 
-    public string ApplyButtonTip => PreviewsApplies
+    public string ApplyButtonTip => IsReadOnly
+        ? ClusterTabViewModel.ReadOnlyTip
+        : PreviewsApplies
         ? "Ask the server what applying this would change, and show the difference before anything changes" + ApplyShortcut
         : "Apply this YAML to the cluster now — \"Preview before applying\" is off in Preferences" + ApplyShortcut;
 
@@ -815,7 +840,7 @@ public sealed partial class YamlEditorTabViewModel : InspectorTabViewModelBase
     /// apply when the preference is on, and that is the case where a preview earns the
     /// most: what force-apply changes is precisely the fields somebody else is managing.
     /// </summary>
-    [RelayCommand(CanExecute = nameof(IsLive))]
+    [RelayCommand(CanExecute = nameof(MayWrite))]
     private async Task ForceApplyAsync()
     {
         if (App.LoadSettings().PreviewApplies)
@@ -828,7 +853,7 @@ public sealed partial class YamlEditorTabViewModel : InspectorTabViewModelBase
     }
 
     /// <summary>Applies what the open preview was computed from.</summary>
-    [RelayCommand(CanExecute = nameof(IsLive))]
+    [RelayCommand(CanExecute = nameof(MayWrite))]
     private async Task ConfirmPreviewAsync()
     {
         if (PendingPreview is not { } preview)
@@ -1087,7 +1112,7 @@ public sealed partial class YamlEditorTabViewModel : InspectorTabViewModelBase
     /// expects the very next delete to ask, not the next tab they open.
     /// </para>
     /// </summary>
-    [RelayCommand(CanExecute = nameof(HasLiveTarget))]
+    [RelayCommand(CanExecute = nameof(MayDelete))]
     private async Task RequestDeleteAsync()
     {
         // The same rule as the list's strip, from the same place: a production cluster
@@ -1104,7 +1129,7 @@ public sealed partial class YamlEditorTabViewModel : InspectorTabViewModelBase
     [RelayCommand]
     private void CancelDelete() => IsConfirmingDelete = false;
 
-    [RelayCommand(CanExecute = nameof(HasLiveTarget))]
+    [RelayCommand(CanExecute = nameof(MayDelete))]
     private async Task ConfirmDeleteAsync()
     {
         if (_client is null)

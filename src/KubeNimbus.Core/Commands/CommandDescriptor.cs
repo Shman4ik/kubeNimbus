@@ -20,6 +20,8 @@ public enum CommandId
     OpenTerminal,
     ToggleFleetView,
     SetEnvironment,
+    MakeReadOnly,
+    AllowChanges,
     ReorderTabs,
 
     // --- Resources ---

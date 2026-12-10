@@ -452,7 +452,7 @@
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="Exec" Command="{Binding ExecIntoSelectedCommand}" InputGesture="S"
-                          ToolTip.Tip="{Binding SingleRowActionTip}" ToolTip.ShowOnDisabled="True">
+                          ToolTip.Tip="{Binding WriteActionTip}" ToolTip.ShowOnDisabled="True">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource ConsoleIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
@@ -463,14 +463,14 @@
                      list, whose rows belong to other tabs' clusters. -->
                 <MenuItem Header="Exec in my terminal" Command="{Binding ExecInMyTerminalCommand}"
                           ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='kubectl exec -it into this pod, in your own terminal, with this cluster pinned'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='kubectl exec -it into this pod, in your own terminal, with this cluster pinned'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource OpenInNewIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Node shell in my terminal" Command="{Binding NodeShellInMyTerminalCommand}"
                           IsVisible="{Binding OffersNodeShellOnRow}" ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='kubectl debug node/ in your own terminal: host namespaces, the node filesystem at /host'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='kubectl debug node/ in your own terminal: host namespaces, the node filesystem at /host'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource ConsoleIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
@@ -491,7 +491,7 @@
                      object, never from a list of kinds. -->
                 <MenuItem Header="Scale…" Command="{Binding ScaleSelectedCommand}" InputGesture="S"
                           ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='Set the replica count through the scale subresource'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Set the replica count through the scale subresource'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource ScaleIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
@@ -513,21 +513,21 @@
                      no ellipsis, since each takes the other back (UI rule 17); the drain asks. -->
                 <MenuItem Header="Cordon" Command="{Binding CordonSelectedCommand}"
                           IsVisible="{Binding OffersCordon}" ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='Stop scheduling new pods on this node. Its running pods stay put.'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Stop scheduling new pods on this node. Its running pods stay put.'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource CordonIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Uncordon" Command="{Binding UncordonSelectedCommand}"
                           IsVisible="{Binding OffersUncordon}" ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='Put this node back into service — the scheduler starts using it again.'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Put this node back into service — the scheduler starts using it again.'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource CheckIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Drain…" Command="{Binding DrainSelectedCommand}"
                           IsVisible="{Binding OffersDrain}" ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='Cordon the node and evict the pods that may be evicted, honouring PodDisruptionBudgets'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Cordon the node and evict the pods that may be evicted, honouring PodDisruptionBudgets'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource DrainIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
@@ -538,21 +538,21 @@
                      fires on the click; run-now and resume ask, since each can start a Job. -->
                 <MenuItem Header="Run now…" Command="{Binding TriggerSelectedCommand}"
                           IsVisible="{Binding OffersTrigger}" ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='Create a Job from the template of this CronJob now — kubectl create job --from=cronjob'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Create a Job from the template of this CronJob now — kubectl create job --from=cronjob'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource PlayIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Suspend" Command="{Binding SuspendSelectedCommand}"
                           IsVisible="{Binding OffersSuspend}" ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='Stop scheduling new Jobs. Jobs already running carry on.'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Stop scheduling new Jobs. Jobs already running carry on.'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource PauseIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Resume…" Command="{Binding ResumeSelectedCommand}"
                           IsVisible="{Binding OffersResume}" ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='Put this CronJob back on its schedule'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Put this CronJob back on its schedule'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource ClockOutlineIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
@@ -564,28 +564,28 @@
                      which deletes, asks (UI rule 17). -->
                 <MenuItem Header="Sync" Command="{Binding SyncArgoApplicationCommand}"
                           IsVisible="{Binding OffersArgoSyncOnRow}" ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='Ask Argo CD to apply the revision this Application targets. Sent on the click.'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Ask Argo CD to apply the revision this Application targets. Sent on the click.'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource SyncIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Sync with prune…" Command="{Binding SyncArgoApplicationWithPruneCommand}"
                           IsVisible="{Binding OffersArgoSyncOnRow}" ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='Sync, and delete the resources Git no longer declares. Asks first.'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Sync, and delete the resources Git no longer declares. Asks first.'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource SyncIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Refresh from Git" Command="{Binding RefreshArgoApplicationCommand}"
                           IsVisible="{Binding OffersArgoSyncOnRow}" ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='Ask Argo to re-compare this Application against Git. Changes nothing on the cluster.'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Ask Argo to re-compare this Application against Git. Changes nothing on the cluster.'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource RefreshIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Terminate sync…" Command="{Binding TerminateArgoSyncCommand}"
                           IsVisible="{Binding OffersArgoSyncOnRow}" ToolTip.ShowOnDisabled="True"
-                          ToolTip.Tip="{Binding SingleRowActionTip, TargetNullValue='Stop the sync Argo is running, where it is. Only while one is running; asks first.'}">
+                          ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Stop the sync Argo is running, where it is. Only while one is running; asks first.'}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource StopIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
@@ -609,7 +609,7 @@
                 <!-- No InputGesture here: OnRowMenuOpening sets the catalog's primary chord for
                      the live scheme, Delete or ⌘⌫ (#406). -->
                 <MenuItem Name="DeleteRowMenuItem" Header="Delete…" Command="{Binding DeleteSelectedCommand}"
-                          ToolTip.Tip="Asks to confirm, naming the object or, with several rows selected, how many — for a controller-owned pod, deleting it is how it gets recreated">
+                          ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding DeleteRowActionTip}">
                   <MenuItem.Icon>
                     <PathIcon Data="{StaticResource DeleteIconGeometry}" Width="13" Height="13" />
                   </MenuItem.Icon>
@@ -1230,25 +1230,25 @@
               <DataGrid.ContextFlyout>
                 <MenuFlyout>
                   <MenuItem Header="Sync" Command="{Binding SyncArgoApplicationCommand}"
-                            ToolTip.Tip="Ask Argo CD to apply the revision this Application targets. Sent on the click.">
+                            ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding TabWriteActionTip, TargetNullValue='Ask Argo CD to apply the revision this Application targets. Sent on the click.'}">
                     <MenuItem.Icon>
                       <PathIcon Data="{StaticResource SyncIconGeometry}" Width="13" Height="13" />
                     </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="Sync with prune…" Command="{Binding SyncArgoApplicationWithPruneCommand}"
-                            ToolTip.Tip="Sync, and delete the resources Git no longer declares. Asks first.">
+                            ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding TabWriteActionTip, TargetNullValue='Sync, and delete the resources Git no longer declares. Asks first.'}">
                     <MenuItem.Icon>
                       <PathIcon Data="{StaticResource SyncIconGeometry}" Width="13" Height="13" />
                     </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="Refresh" Command="{Binding RefreshArgoApplicationCommand}"
-                            ToolTip.Tip="Ask Argo to re-compare this Application against Git. Changes nothing on the cluster.">
+                            ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding TabWriteActionTip, TargetNullValue='Ask Argo to re-compare this Application against Git. Changes nothing on the cluster.'}">
                     <MenuItem.Icon>
                       <PathIcon Data="{StaticResource RefreshIconGeometry}" Width="13" Height="13" />
                     </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="Terminate sync…" Command="{Binding TerminateArgoSyncCommand}"
-                            ToolTip.Tip="Stop the sync Argo is running, where it is. Only while one is running; asks first.">
+                            ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding TabWriteActionTip, TargetNullValue='Stop the sync Argo is running, where it is. Only while one is running; asks first.'}">
                     <MenuItem.Icon>
                       <PathIcon Data="{StaticResource StopIconGeometry}" Width="13" Height="13" />
                     </MenuItem.Icon>

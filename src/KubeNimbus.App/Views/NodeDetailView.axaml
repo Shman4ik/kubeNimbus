@@ -61,8 +61,8 @@
            not take back, and the tooltip says what it creates. Not offered on a Windows
            node, which kubectl's node debugging does not reach. -->
       <Button Grid.Column="6" Classes="toolbar" Padding="6" Margin="4,0,0,0"
-              Command="{Binding OpenNodeShellCommand}" IsVisible="{Binding CanOfferNodeShell}"
-              ToolTip.Tip="Open a node shell in your terminal: kubectl debug node, which creates a pod on this node with its host namespaces and its filesystem at /host">
+              Command="{Binding OpenNodeShellCommand}" IsVisible="{Binding CanOfferNodeShell}" ToolTip.ShowOnDisabled="True"
+              ToolTip.Tip="{Binding WriteActionTip, TargetNullValue='Open a node shell in your terminal: kubectl debug node, which creates a pod on this node with its host namespaces and its filesystem at /host'}">
         <PathIcon Data="{StaticResource ConsoleIconGeometry}" Width="14" Height="14" />
       </Button>
     </Grid>

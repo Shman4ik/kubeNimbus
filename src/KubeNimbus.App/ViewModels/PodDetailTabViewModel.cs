@@ -2395,7 +2395,24 @@ public sealed partial class PodDetailTabViewModel : InspectorTabViewModelBase, I
     /// </summary>
     private bool CanReachContainer => SelectedContainer is not null && _client is not null;
 
-    [RelayCommand(CanExecute = nameof(CanReachContainer))]
+    /// <summary>Exec opens a shell, which can change anything the container reaches, so not on a read-only cluster (#464).</summary>
+    private bool CanExecContainer => CanReachContainer && !IsReadOnly;
+
+    /// <summary>The Exec button's tooltip: why it is off on a read-only or demo cluster, what it does otherwise.</summary>
+    public string ExecButtonTip => IsReadOnly
+        ? ClusterTabViewModel.ReadOnlyTip
+        : IsDemo
+        ? "Exec isn't available in the demo cluster — there is no container to run a shell in."
+        : "Exec into selected container";
+
+    /// <inheritdoc />
+    protected override void OnReadOnlyChanged()
+    {
+        OnPropertyChanged(nameof(ExecButtonTip));
+        ExecCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanExecContainer))]
     private void Exec()
     {
         if (SelectedContainer is not { } container)

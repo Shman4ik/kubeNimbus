@@ -142,6 +142,9 @@ public sealed partial class ClusterTabViewModel
             editor.SetCluster(ContextNameFor(editor.ClusterName), EnvironmentOf(editor.ClusterName));
         }
 
+        // The read-only switch of the pane's own cluster (#464), stamped at the same one door.
+        tab.IsReadOnly = IsReadOnlyFor(ClusterNameOf(tab));
+
         if (replacePreview)
         {
             var previousPreview = InspectorTabs.FirstOrDefault(t => t.IsPreview);
