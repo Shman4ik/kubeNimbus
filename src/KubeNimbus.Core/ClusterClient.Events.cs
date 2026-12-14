@@ -16,6 +16,13 @@ public sealed partial class ClusterClient
     private readonly SemaphoreSlim _catalogLock = new(1, 1);
 
     /// <summary>Discovery catalog, fetched once and cached for the life of this connection.</summary>
+    /// <remarks>
+    /// The disk copy (<see cref="DiscoveryCache"/>) is used in one of two ways. A server with
+    /// aggregated discovery gave each half of it an ETag, so the request says what is held and
+    /// the answer is an empty 304 while nothing changed: current whatever its age, and it can be
+    /// asked beside <c>/version</c>. Without ETags there is nothing to ask, so the copy stands
+    /// for six hours on the same server version, which means waiting for <c>/version</c>.
+    /// </remarks>
     public async Task<IReadOnlyList<ResourceDescriptor>> GetResourceCatalogAsync(CancellationToken cancellationToken = default, bool forceRefresh = false)
     {
         if (!forceRefresh && _resourceCatalog is { } cached)
@@ -28,28 +35,70 @@ public sealed partial class ClusterClient
         {
             if (!forceRefresh && _resourceCatalog is not null) return _resourceCatalog;
             var cache = new DiscoveryCache(DiscoveryCacheDirectory);
-            // The endpoint is essential; context/user also separates discovery filtered by a proxy or RBAC.
-            var identity = $"{_client.BaseUri.AbsoluteUri}\n{Context.Name}\n{Context.UserName}\n{Context.KubeconfigPath}";
+            var identity = DiscoveryIdentity;
             if (forceRefresh) cache.Invalidate(identity);
-            if (!forceRefresh && _serverVersion is { } version)
-                _resourceCatalog = await cache.ReadAsync(identity, version, cancellationToken).ConfigureAwait(false);
-            if (forceRefresh || _resourceCatalog is null)
+            var held = forceRefresh ? null : await cache.ReadAsync(identity, cancellationToken).ConfigureAwait(false);
+            if (held is { HasETags: false })
             {
-                _resourceCatalog = await DiscoverResourcesAsync(cancellationToken).ConfigureAwait(false);
-                StartupTrace.Mark("catalog", Context.Name, "live discovery");
-                if (_discoveryComplete && _serverVersion is { } freshVersion)
-                    await cache.WriteAsync(identity, freshVersion, _resourceCatalog, cancellationToken).ConfigureAwait(false);
+                if (held.IsCurrentFor(await KnownServerVersionAsync(cancellationToken).ConfigureAwait(false)))
+                {
+                    StartupTrace.Mark("catalog", Context.Name, "discovery cache");
+                    return _resourceCatalog = held.Resources;
+                }
+
+                held = null;
             }
-            else
+
+            var found = await DiscoverAsync(held, cancellationToken).ConfigureAwait(false);
+            if (found.Unchanged)
             {
-                StartupTrace.Mark("catalog", Context.Name, "discovery cache");
+                StartupTrace.Mark("catalog", Context.Name, "discovery cache, confirmed");
+                return _resourceCatalog = found.Resources;
             }
-            return _resourceCatalog;
+
+            StartupTrace.Mark("catalog", Context.Name, "live discovery");
+            if (_discoveryComplete
+                && (found.CoreETag is not null || _serverVersion is not null))
+            {
+                await cache.WriteAsync(identity, _serverVersion ?? "", found.Resources, cancellationToken, found.CoreETag, found.GroupsETag)
+                    .ConfigureAwait(false);
+            }
+
+            return _resourceCatalog = found.Resources;
         }
         finally
         {
             _catalogLock.Release();
         }
+    }
+
+    /// <summary>
+    /// What the disk holds about this server's kinds, unchecked, or null: good enough to guess
+    /// which list to ask for early (<see cref="Preload"/>), never to show.
+    /// </summary>
+    public async Task<IReadOnlyList<ResourceDescriptor>?> PeekStoredCatalogAsync(CancellationToken cancellationToken = default) =>
+        (await new DiscoveryCache(DiscoveryCacheDirectory).ReadAsync(DiscoveryIdentity, cancellationToken).ConfigureAwait(false))?.Resources;
+
+    // The endpoint is essential; context/user also separates discovery filtered by a proxy or RBAC.
+    private string DiscoveryIdentity =>
+        $"{_client.BaseUri.AbsoluteUri}\n{Context.Name}\n{Context.UserName}\n{Context.KubeconfigPath}";
+
+    /// <summary>The server's version, waiting for a <c>/version</c> already on its way; null when none is, or it failed.</summary>
+    private async Task<string?> KnownServerVersionAsync(CancellationToken cancellationToken)
+    {
+        if (_serverVersion is null && _versionRequest is { } request)
+        {
+            try
+            {
+                await request.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                // The connect's to report.
+            }
+        }
+
+        return _serverVersion;
     }
 
     /// <summary>

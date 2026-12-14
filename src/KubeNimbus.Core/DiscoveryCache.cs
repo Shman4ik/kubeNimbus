@@ -16,20 +16,20 @@ internal sealed class DiscoveryCache(string? directory = null)
     private string PathFor(string identity) => Path.Combine(_directory,
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity))) + ".json");
 
-    internal async Task<IReadOnlyList<ResourceDescriptor>?> ReadAsync(string identity, string version, CancellationToken ct)
+    /// <summary>The entry for <paramref name="identity"/>, whatever its age, or null when there is none that can be read.</summary>
+    internal async Task<DiscoveryCacheEntry?> ReadAsync(string identity, CancellationToken ct)
     {
         try
         {
             await using var stream = File.OpenRead(PathFor(identity));
             var entry = await JsonSerializer.DeserializeAsync(stream, DiscoveryCacheJson.Default.DiscoveryCacheEntry, ct);
-            if (entry is null || entry.Format != 1 || entry.ServerVersion != version
-                || entry.WrittenAt > DateTimeOffset.UtcNow || DateTimeOffset.UtcNow - entry.WrittenAt > Lifetime
+            if (entry is null || entry.Format != 1
                 || entry.Resources is null || entry.Resources.Any(r => r is null || string.IsNullOrEmpty(r.Version)
                     || string.IsNullOrEmpty(r.Kind) || string.IsNullOrEmpty(r.Plural) || r.Group is null
                     || r.Verbs is null || r.Subresources is null || r.ShortNames is null || r.Categories is null
                     // A cache written before discovery checked its values for a path: re-discover.
                     || !r.HasSafePath)) return null;
-            return entry.Resources;
+            return entry;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
@@ -40,7 +40,8 @@ internal sealed class DiscoveryCache(string? directory = null)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    internal async Task WriteAsync(string identity, string version, IReadOnlyList<ResourceDescriptor> resources, CancellationToken ct)
+    internal async Task WriteAsync(string identity, string version, IReadOnlyList<ResourceDescriptor> resources, CancellationToken ct,
+        string? coreETag = null, string? groupsETag = null)
     {
         string? temporary = null;
         try
@@ -49,7 +50,7 @@ internal sealed class DiscoveryCache(string? directory = null)
             var path = PathFor(identity);
             temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             await using (var stream = new FileStream(temporary, AppDataDirectory.CreateNewOptions()))
-                await JsonSerializer.SerializeAsync(stream, new DiscoveryCacheEntry(1, version, DateTimeOffset.UtcNow, resources.ToArray()),
+                await JsonSerializer.SerializeAsync(stream, new DiscoveryCacheEntry(1, version, DateTimeOffset.UtcNow, resources.ToArray(), coreETag, groupsETag),
                     DiscoveryCacheJson.Default.DiscoveryCacheEntry, ct);
             File.Move(temporary, path, overwrite: true);
         }
@@ -62,6 +63,21 @@ internal sealed class DiscoveryCache(string? directory = null)
     }
 }
 
-internal sealed record DiscoveryCacheEntry(int Format, string ServerVersion, DateTimeOffset WrittenAt, ResourceDescriptor[] Resources);
+/// <param name="CoreETag">The ETag of <c>/api</c>'s aggregated answer, which <see cref="Resources"/>' core group came from.</param>
+/// <param name="GroupsETag">The ETag of <c>/apis</c>', which every other group came from.</param>
+internal sealed record DiscoveryCacheEntry(
+    int Format, string ServerVersion, DateTimeOffset WrittenAt, ResourceDescriptor[] Resources,
+    string? CoreETag = null, string? GroupsETag = null)
+{
+    /// <summary>Whether the server can be asked if this is still what it serves.</summary>
+    [JsonIgnore]
+    public bool HasETags => !string.IsNullOrEmpty(CoreETag) && !string.IsNullOrEmpty(GroupsETag);
+
+    /// <summary>The rule for an entry the server cannot be asked about: the same version, and six hours.</summary>
+    internal bool IsCurrentFor(string? version) =>
+        version is not null && ServerVersion == version
+        && WrittenAt <= DateTimeOffset.UtcNow && DateTimeOffset.UtcNow - WrittenAt <= DiscoveryCache.Lifetime;
+}
+
 [JsonSerializable(typeof(DiscoveryCacheEntry))]
 internal sealed partial class DiscoveryCacheJson : JsonSerializerContext;

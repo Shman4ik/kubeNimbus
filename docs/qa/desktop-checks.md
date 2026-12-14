@@ -944,7 +944,7 @@ should say so.
 - **H-2 [text]** (#436) A second launch reads the discovery cache. `$t2 =
   "$env:TEMP\kubenimbus-qa\h2-trace.tsv"; $env:KUBENIMBUS_STARTUP_TRACE = $t2;
   ./scripts/qa-app.ps1 -NoBuild -ProfileDir <kept folder>`. Once `shop-web` shows, `Get-Content
-  $t2`: the `catalog` line's detail is `discovery cache`, and `version`, `namespaces` and
+  $t2`: the `catalog` line's detail is `discovery cache, confirmed`, and `version`, `namespaces` and
   `resources list` are there for the restored tab. Then `./scripts/qa-app.ps1 -Stop` and
   `Remove-Item Env:KUBENIMBUS_STARTUP_TRACE`.
 - **H-3 [text]** (#436) The app reaches the API server on one connection, and on many with

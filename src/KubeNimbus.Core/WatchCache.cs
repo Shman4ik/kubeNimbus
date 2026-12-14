@@ -41,6 +41,13 @@ namespace KubeNimbus.Core;
 /// end with it, and nothing asks again until somebody subscribes again.
 /// </para>
 /// <para>
+/// <b>An entry can be started before anybody reads it</b> (<see cref="Preload"/>), so that a
+/// connect's first lists travel with <c>/version</c> rather than a round trip after it. Such an
+/// entry is kept, synced or not, until its first subscriber or until
+/// <see cref="ReleaseUnclaimed"/>, which treats what is left as any idle entry. A refusal that
+/// arrives meanwhile is held for the first subscriber, so it is asked once and heard once.
+/// </para>
+/// <para>
 /// <b>What is not replayed.</b> A connection warning and an unreadable object are reported to
 /// the subscribers that are there when they happen; one that joins later sees the rows and
 /// not the warning.
@@ -182,6 +189,60 @@ public sealed class WatchCache : IDisposable
         Clear();
     }
 
+    /// <summary>
+    /// Starts the watch of each collection that has none yet, with nobody reading it. The task
+    /// faults with the first transport failure (<see cref="TransportFailure.Is"/>) any of them
+    /// meets and otherwise never completes: it is one more request that can be the first to hear
+    /// that the server cannot be reached (<see cref="TransportFailure.FirstOf"/>).
+    /// </summary>
+    public Task Preload(IEnumerable<(ResourceDescriptor Descriptor, string? Namespace)> collections)
+    {
+        var unreachable = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Nobody has to await it: a connect that went through never looks at it again.
+        _ = unreachable.Task.ContinueWith(
+            static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            foreach (var (descriptor, requested) in collections)
+            {
+                var @namespace = descriptor.Namespaced ? requested : null;
+                var path = descriptor.CollectionPath(@namespace);
+                if (!_entries.ContainsKey(path))
+                {
+                    var entry = new Entry(path, descriptor, @namespace) { Unclaimed = unreachable };
+                    _entries[path] = entry;
+                    Start(entry);
+                }
+            }
+        }
+
+        return unreachable.Task;
+    }
+
+    /// <summary>
+    /// Ends the preloading: an entry no subscriber took is stopped, or kept as an idle one when
+    /// it has synced.
+    /// </summary>
+    public void ReleaseUnclaimed()
+    {
+        var stopped = new List<CancellationTokenSource?>();
+        lock (_gate)
+        {
+            foreach (var entry in _entries.Values.Where(e => e.Unclaimed is not null).ToList())
+            {
+                entry.Unclaimed = null;
+                Idle(entry, stopped);
+            }
+        }
+
+        foreach (var cts in stopped)
+        {
+            Cancel(cts);
+        }
+    }
+
     private Subscriber Subscribe(ResourceDescriptor descriptor, string? @namespace, Action<Exception>? connectionLost)
     {
         lock (_gate)
@@ -208,6 +269,16 @@ public sealed class WatchCache : IDisposable
             }
 
             var subscriber = new Subscriber(entry, filter, connectionLost);
+            entry.Unclaimed = null;
+            if (entry.Refusal is { } refusal)
+            {
+                // Refused while it was being preloaded: this subscriber is the one that hears it,
+                // and the next one asks again.
+                _entries.Remove(entry.Path);
+                subscriber.Channel.Writer.TryComplete(refusal);
+                return subscriber;
+            }
+
             if (entry.IdleNode is { } node)
             {
                 _idle.Remove(node);
@@ -250,22 +321,7 @@ public sealed class WatchCache : IDisposable
                 return;
             }
 
-            if (!entry.Synced || IdleCapacity == 0)
-            {
-                _entries.Remove(entry.Path);
-                stopped.Add(entry.Detach());
-            }
-            else
-            {
-                entry.IdleNode = _idle.AddLast(entry);
-                while (_idle.Count > IdleCapacity && _idle.First is { } oldest)
-                {
-                    _idle.RemoveFirst();
-                    oldest.Value.IdleNode = null;
-                    _entries.Remove(oldest.Value.Path);
-                    stopped.Add(oldest.Value.Detach());
-                }
-            }
+            Idle(entry, stopped);
         }
 
         foreach (var cts in stopped)
@@ -274,11 +330,33 @@ public sealed class WatchCache : IDisposable
         }
     }
 
+    // Under _gate. Nobody reads the entry: kept while it is one of the last few that synced,
+    // stopped otherwise. What has to be cancelled goes to the caller, for after the lock.
+    private void Idle(Entry entry, List<CancellationTokenSource?> stopped)
+    {
+        if (!entry.Synced || IdleCapacity == 0)
+        {
+            _entries.Remove(entry.Path);
+            stopped.Add(entry.Detach());
+            return;
+        }
+
+        entry.IdleNode = _idle.AddLast(entry);
+        while (_idle.Count > IdleCapacity && _idle.First is { } oldest)
+        {
+            _idle.RemoveFirst();
+            oldest.Value.IdleNode = null;
+            _entries.Remove(oldest.Value.Path);
+            stopped.Add(oldest.Value.Detach());
+        }
+    }
+
     // Under _gate. Starts the entry's source, or restarts it in place; returns the source it
     // replaced, for the caller to cancel once the lock is released.
     private CancellationTokenSource? Start(Entry entry)
     {
         var replaced = entry.Detach();
+        entry.Refusal = null;
         var cts = new CancellationTokenSource();
         entry.Cts = cts;
         var token = cts.Token;
@@ -376,6 +454,10 @@ public sealed class WatchCache : IDisposable
             }
 
             subscribers = [.. entry.Subscribers];
+            if (entry.Unclaimed is { } unreachable && TransportFailure.Is(ex))
+            {
+                unreachable.TrySetException(ex);
+            }
         }
 
         foreach (var subscriber in subscribers)
@@ -395,7 +477,11 @@ public sealed class WatchCache : IDisposable
                 return;
             }
 
-            if (_entries.TryGetValue(entry.Path, out var current) && current == entry)
+            if (entry.Unclaimed is not null && ex is WatchRefusedException)
+            {
+                entry.Refusal = ex;
+            }
+            else if (_entries.TryGetValue(entry.Path, out var current) && current == entry)
             {
                 _entries.Remove(entry.Path);
             }
@@ -429,6 +515,12 @@ public sealed class WatchCache : IDisposable
         public int Generation { get; set; }
         public CancellationTokenSource? Cts { get; set; }
         public LinkedListNode<Entry>? IdleNode { get; set; }
+
+        /// <summary>Set while the entry is preloaded and nobody has read it yet: what its <see cref="Preload"/> returned.</summary>
+        public TaskCompletionSource? Unclaimed { get; set; }
+
+        /// <summary>The 403 a preloaded entry ended with, until a subscriber hears it.</summary>
+        public Exception? Refusal { get; set; }
 
         // Under _gate. A source being replaced or stopped must not deliver into the entry
         // once it is gone, so the generation moves on before its token is cancelled.

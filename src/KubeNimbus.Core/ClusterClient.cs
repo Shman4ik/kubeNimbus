@@ -26,7 +26,6 @@ namespace KubeNimbus.Core;
 /// </remarks>
 public sealed partial class ClusterClient : IDisposable
 {
-    private const int ListPageSize = 500;
     private static readonly TimeSpan InitialBackoff = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
 
@@ -137,7 +136,7 @@ public sealed partial class ClusterClient : IDisposable
         configuration.FirstMessageHandlerSetup = h =>
         {
             previous?.Invoke(h);
-            ApiServerHttpVersion.Configure(h);
+            ApiServerHttpVersion.Configure(h, compress: !setup.DisableCompression);
             handler = h;
         };
 
@@ -286,6 +285,33 @@ public sealed partial class ClusterClient : IDisposable
     }
 
     private string? _serverVersion;
+    private Task<VersionInfo>? _versionRequest;
+
+    /// <summary>
+    /// Set from <see cref="Preload"/> until <c>/version</c> answers: a 401 in that window is
+    /// the connect's to report, so a watch that meets one stops instead of running the
+    /// credential plugin a second time beside a connect that is about to fail.
+    /// </summary>
+    private volatile bool _connecting;
+
+    /// <summary>
+    /// Starts the lists a connect is about to show (<see cref="WatchCache.Preload"/>), to be sent
+    /// together with <see cref="GetServerVersionAsync"/>. A list that waits for <c>/version</c>
+    /// costs the first screen one more round trip, 300 ms to a cluster on the other side of the
+    /// world. Call <see cref="EndPreload"/> once the screen has taken its own, or the connect failed.
+    /// </summary>
+    public Task Preload(IEnumerable<(ResourceDescriptor Descriptor, string? Namespace)> collections)
+    {
+        _connecting = true;
+        return Watches.Preload(collections);
+    }
+
+    /// <summary>Stops what <see cref="Preload"/> started and no list took.</summary>
+    public void EndPreload()
+    {
+        _connecting = false;
+        Watches.ReleaseUnclaimed();
+    }
 
     /// <summary>
     /// <c>GET /version</c> — the connect path's reachability check.
@@ -299,7 +325,10 @@ public sealed partial class ClusterClient : IDisposable
     /// <c>Operation returned an invalid status code 'BadGateway'</c>; both now say what
     /// answered instead.
     /// </remarks>
-    public async Task<VersionInfo> GetServerVersionAsync(CancellationToken cancellationToken = default)
+    public Task<VersionInfo> GetServerVersionAsync(CancellationToken cancellationToken = default) =>
+        _versionRequest = ReadServerVersionAsync(cancellationToken);
+
+    private async Task<VersionInfo> ReadServerVersionAsync(CancellationToken cancellationToken)
     {
         using var response = await SendRequestAsync(
             HttpMethod.Get, "version", content: null, HttpCompletionOption.ResponseContentRead, cancellationToken)
@@ -322,8 +351,11 @@ public sealed partial class ClusterClient : IDisposable
             throw NotAnApiServer(response, body);
         }
 
-        if (_serverVersion != version.GitVersion) _resourceCatalog = null;
+        // A server upgraded under an open tab. Not on the first answer: a catalog already here
+        // was read beside this request, from the same server.
+        if (_serverVersion is { } before && before != version.GitVersion) _resourceCatalog = null;
         _serverVersion = version.GitVersion;
+        _connecting = false;
         return version;
     }
 
@@ -535,6 +567,11 @@ public sealed partial class ClusterClient : IDisposable
                     needRelist = true;
                     await Task.Delay(backoff, ct).ConfigureAwait(false);
                     backoff = backoff * 2 > MaxBackoff ? MaxBackoff : backoff * 2;
+                }
+                catch (Exception ex) when (_connecting && IsUnauthorized(ex))
+                {
+                    writer.Complete(ex);
+                    return;
                 }
                 catch (Exception ex) when (IsUnauthorized(ex))
                 {
@@ -919,7 +956,7 @@ public sealed partial class ClusterClient : IDisposable
     /// </summary>
     internal async Task<HttpResponseMessage> SendRequestAsync(
         HttpMethod method, string relativePath, HttpContent? content, HttpCompletionOption completion, CancellationToken ct,
-        string? accept = null)
+        string? accept = null, string? ifNoneMatch = null)
     {
         // The read-only switch's backstop (#464): refused before a credential plugin runs or
         // a byte is sent, whatever command asked.
@@ -931,6 +968,7 @@ public sealed partial class ClusterClient : IDisposable
         var client = _client;
         var request = ApiServerHttpVersion.NewRequest(method, new Uri(client.BaseUri, relativePath), content, RequestVersion);
         if (accept is not null) request.Headers.TryAddWithoutValidation("Accept", accept);
+        if (ifNoneMatch is not null) request.Headers.TryAddWithoutValidation("If-None-Match", ifNoneMatch);
         if (client.Credentials is { } credentials)
         {
             // An expired exec token is refreshed here, by running the plugin again —

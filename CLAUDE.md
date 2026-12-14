@@ -108,6 +108,9 @@ Full text: [tech-stack](docs/engineering/tech-stack.md).
   (`ApiServerHttpVersion`: or lower, `DISABLE_HTTP2`, pings, a 4 MiB stream window). A
   hand-built `HttpRequestMessage` is HTTP/1.1, which is how the app spoke it by accident and
   opened nine connections per connect ([startup-performance](docs/engineering/startup-performance.md)).
+- **A connect's requests go out together, with `/version`, and accept gzip** (2026-12): the first
+  screen's lists through `ClusterClient.Preload`, discovery with the stored ETags. Nothing new may
+  wait for `/version` or discovery without a reason: at 300 ms each wait is a third of a second.
 - **App**: Avalonia 12 (Fluent, DataGrid, AvaloniaEdit, `SvcSystems.UI.Terminal`),
   `CommunityToolkit.Mvvm` source generators (no hand-written INPC), compiled bindings only.
 - **Every AvaloniaEdit `TextEditor` goes through `Editing/EditorDefaults`** (`Apply` /

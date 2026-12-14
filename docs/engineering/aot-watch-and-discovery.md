@@ -188,7 +188,10 @@ notification and has exactly the effect of the same events applied one at a time
   parsing keeps this path compatible with NativeAOT.
   `DiscoveryCache` stores only descriptors in the local app-data directory.
   Its key hashes the server URL, context, user name and kubeconfig path.
-  Entries expire after six hours or a server-version change. Corrupt files are
+  An aggregated answer carries an ETag per endpoint, which is stored with the entry: the next
+  connect sends them as `If-None-Match`, and an unchanged server answers 304 with no body, so
+  an entry of any age is either confirmed or replaced (a changed half is read, the other kept).
+  Without ETags, entries expire after six hours or a server-version change. Corrupt files are
   cache misses. Partial discovery results never replace the disk cache.
   The sidebar context menu offers **Refresh resource catalog**, which bypasses
   the cache. `DiscoveryHttpTests` covers negotiation, fallback concurrency,
@@ -223,6 +226,9 @@ notification and has exactly the effect of the same events applied one at a time
   channel-byte-prefix framing by hand.
 
 ## The shared watches
+
+(`WatchCache.Preload` starts an entry with no subscriber, for a connect's first lists: see
+[startup-performance](startup-performance.md).)
 
 Since 2026-10-12 the list watches go through `ClusterClient.Watches`, a `WatchCache` (Core):
 one source list+watch per collection path (`ResourceDescriptor.CollectionPath`), shared by

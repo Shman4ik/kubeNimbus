@@ -22,6 +22,7 @@ internal sealed class ScriptedApiServer : IDisposable
     private readonly Func<ScriptedRequest, ScriptedResponse> _handler;
     private readonly X509Certificate2? _certificate;
     private int _handshakeFailures;
+    private int _connections;
 
     /// <param name="handler">Decides each answer.</param>
     /// <param name="certificate">
@@ -47,6 +48,9 @@ internal sealed class ScriptedApiServer : IDisposable
     /// <summary>TLS handshakes the client abandoned or refused — a refused certificate shows here, never as a request.</summary>
     public int HandshakeFailures => Volatile.Read(ref _handshakeFailures);
 
+    /// <summary>TCP connections accepted, whether or not a request came on them.</summary>
+    public int Connections => Volatile.Read(ref _connections);
+
     public ConcurrentQueue<ScriptedRequest> Requests { get; } = new();
 
     /// <summary>A Kubernetes <c>/version</c> body.</summary>
@@ -54,6 +58,17 @@ internal sealed class ScriptedApiServer : IDisposable
 
     public static ScriptedResponse Unauthorized() => new(401,
         """{"kind":"Status","apiVersion":"v1","status":"Failure","message":"Unauthorized","reason":"Unauthorized","code":401}""");
+
+    /// <summary>A client for this server, through a kubeconfig written into <paramref name="directory"/>.</summary>
+    /// <param name="clusterField">Lines added to the cluster entry, indented four spaces and ending in a newline.</param>
+    public async Task<ClusterClient> ConnectAsync(string directory, string clusterField = "")
+    {
+        var path = Path.Combine(directory, "config");
+        await File.WriteAllTextAsync(path,
+            $"apiVersion: v1\nkind: Config\nclusters:\n- name: c\n  cluster:\n    server: {Url}\n{clusterField}"
+            + "users:\n- name: u\n  user:\n    token: t\ncontexts:\n- name: x\n  context:\n    cluster: c\n    user: u\n");
+        return await ClusterClient.ConnectAsync((await Kubeconfig.LoadContextsAsync([path])).Single());
+    }
 
     private async Task AcceptLoopAsync()
     {
@@ -69,6 +84,7 @@ internal sealed class ScriptedApiServer : IDisposable
                 return;
             }
 
+            Interlocked.Increment(ref _connections);
             _ = Task.Run(() => ServeAsync(connection));
         }
     }
@@ -107,9 +123,10 @@ internal sealed class ScriptedApiServer : IDisposable
                 Requests.Enqueue(request);
                 var response = _handler(request);
                 var body = Encoding.UTF8.GetBytes(response.Body);
+                var extra = string.Concat((response.Headers ?? []).Select(h => h + "\r\n"));
                 var head = response.Hold
-                    ? $"HTTP/1.1 {response.Status} X\r\nContent-Type: {response.ContentType}\r\nConnection: close\r\n\r\n"
-                    : $"HTTP/1.1 {response.Status} X\r\nContent-Type: {response.ContentType}\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n";
+                    ? $"HTTP/1.1 {response.Status} X\r\n{extra}Content-Type: {response.ContentType}\r\nConnection: close\r\n\r\n"
+                    : $"HTTP/1.1 {response.Status} X\r\n{extra}Content-Type: {response.ContentType}\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n";
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(head), _stop.Token);
                 await stream.WriteAsync(body, _stop.Token);
                 await stream.FlushAsync(_stop.Token);
@@ -211,4 +228,5 @@ internal sealed record ScriptedRequest(string Method, string Target, IReadOnlyDi
         [.. HeaderLines.Where(h => string.Equals(h.Key, name, StringComparison.OrdinalIgnoreCase)).Select(h => h.Value)];
 }
 
-internal sealed record ScriptedResponse(int Status, string Body, string ContentType = "application/json", bool Hold = false);
+internal sealed record ScriptedResponse(int Status, string Body, string ContentType = "application/json", bool Hold = false,
+    IReadOnlyList<string>? Headers = null);

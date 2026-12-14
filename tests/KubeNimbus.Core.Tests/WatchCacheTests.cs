@@ -206,6 +206,91 @@ public class WatchCacheTests
     }
 
     [Test]
+    public async Task A_preloaded_collection_is_given_to_its_first_reader_with_no_second_source()
+    {
+        var source = new FakeSource();
+        using var cache = new WatchCache(source.Watch);
+        _ = cache.Preload([(Pods, null), (Pods, "payments")]);
+        await source.SyncAsync("api/v1/pods", Pod("payments", "api-1"));
+
+        await using var reader = new Reader(cache, Pods, null);
+        var events = await reader.WaitForAsync(e => e.Contains("Synced"));
+        await source.StreamAsync("api/v1/namespaces/payments/pods");
+        cache.ReleaseUnclaimed();
+
+        await Assert.That(events).IsEquivalentTo(["Reset", "Added:payments/api-1", "Synced"]);
+        await Assert.That(source.StartedFor("api/v1/pods")).IsEqualTo(1);
+
+        // The one nobody read, and which never synced, is stopped; the other is not touched.
+        await WaitUntilAsync(() => source.CancelledFor("api/v1/namespaces/payments/pods") == 1);
+        await Assert.That(source.CancelledFor("api/v1/namespaces/payments/pods")).IsEqualTo(1);
+        await Assert.That(source.CancelledFor("api/v1/pods")).IsEqualTo(0);
+        await Assert.That(cache.RunningPaths).IsEquivalentTo(["api/v1/pods"]);
+    }
+
+    [Test]
+    public async Task A_preloaded_collection_that_synced_unread_is_kept_as_an_idle_one()
+    {
+        var source = new FakeSource();
+        using var cache = new WatchCache(source.Watch);
+        _ = cache.Preload([(Pods, null)]);
+        await source.SyncAsync("api/v1/pods", Pod("payments", "api-1"));
+        await using (var reader = new Reader(cache, Pods, "payments"))
+        {
+            // Served by the cluster-wide entry only once that has synced.
+            await reader.WaitForAsync(e => e.Contains("Synced"));
+        }
+
+        cache.ReleaseUnclaimed();
+        await WaitUntilAsync(() => cache.IdlePaths.Count == 1);
+        await Assert.That(cache.IdlePaths).IsEquivalentTo(["api/v1/pods"]);
+    }
+
+    [Test]
+    public async Task A_refusal_met_while_preloading_is_heard_by_the_first_reader_and_asked_once()
+    {
+        var source = new FakeSource();
+        using var cache = new WatchCache(source.Watch);
+        _ = cache.Preload([(Pods, null)]);
+        (await source.StreamAsync("api/v1/pods")).Writer.Complete(new WatchRefusedException("pods is forbidden"));
+        await WaitUntilAsync(() => source.Started.Count == 1);
+        await Task.Delay(50);
+
+        await using var reader = new Reader(cache, Pods, null);
+        await Assert.That(await reader.WaitForAsync(e => e.Count > 0)).IsEquivalentTo(["Failed:pods is forbidden"]);
+        await Assert.That(source.StartedFor("api/v1/pods")).IsEqualTo(1);
+
+        // The next reader (a namespace change, Refresh) asks again.
+        source.Forget("api/v1/pods");
+        await using var later = new Reader(cache, Pods, null);
+        await source.SyncAsync("api/v1/pods", Pod("payments", "api-1"));
+        await Assert.That(await later.WaitForAsync(e => e.Contains("Synced"))).Contains("Added:payments/api-1");
+    }
+
+    [Test]
+    public async Task Preloading_faults_with_a_transport_failure_and_not_with_another()
+    {
+        Action<Exception>? lost = null;
+        async IAsyncEnumerable<ResourceEvent<DynamicResource>> Watch(
+            ResourceDescriptor descriptor, string? @namespace, Action<Exception> connectionLost,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            lost = connectionLost;
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            yield break;
+        }
+
+        using var cache = new WatchCache(Watch);
+        var preload = cache.Preload([(Pods, null)]);
+        await WaitUntilAsync(() => lost is not null);
+
+        lost!(new WatchConnectionException("lost", new HttpRequestException("503", null, System.Net.HttpStatusCode.ServiceUnavailable)));
+        await Assert.That(preload.IsCompleted).IsFalse();
+        lost!(new WatchConnectionException("lost", new HttpRequestException(HttpRequestError.ConnectionError, "refused")));
+        await Assert.That(preload.IsFaulted).IsTrue();
+    }
+
+    [Test]
     public async Task A_namespace_is_served_from_a_synced_cluster_wide_watch_with_no_list_of_its_own()
     {
         var source = new FakeSource();

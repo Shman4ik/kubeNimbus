@@ -30,8 +30,9 @@ namespace KubeNimbus.Core;
 /// </para>
 /// <para>
 /// <b>What it reads is exactly what the library's model holds</b> — the same keys, the same
-/// types, unknown keys ignored — plus each cluster's <c>proxy-url</c>, which the model
-/// drops (see <see cref="KubeconfigProxy"/>), each user's impersonation
+/// types, unknown keys ignored — plus each cluster's <c>proxy-url</c> and
+/// <c>disable-compression</c>, which the model drops (see <see cref="KubeconfigProxy"/> and
+/// <see cref="ApiServerHttpVersion"/>), each user's impersonation
 /// (see <see cref="KubeconfigImpersonation"/>) and each user's <c>tokenFile</c>, which the
 /// model has no field for either (see <see cref="KubeconfigTokenFile"/>). It is built on
 /// YamlDotNet's event parser, the
@@ -104,9 +105,10 @@ internal static class KubeconfigReader
 
         // Same lookup rule as the impersonations, for the same reason.
         var tokenFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var uncompressed = new HashSet<string>(StringComparer.Ordinal);
         if (root is null)
         {
-            return new KubeconfigDocument(config, proxies, impersonations, tokenFiles);
+            return new KubeconfigDocument(config, proxies, impersonations, tokenFiles, uncompressed);
         }
 
         var map = Expect<MapNode>(root, "the top level");
@@ -121,11 +123,19 @@ internal static class KubeconfigReader
         {
             foreach (var entry in clusters.Items.OfType<MapNode>())
             {
-                if (Text(entry, "name") is { } name
-                    && entry.Get("cluster") is MapNode cluster
-                    && Text(cluster, "proxy-url") is { Length: > 0 } url)
+                if (Text(entry, "name") is not { } name || entry.Get("cluster") is not MapNode cluster)
+                {
+                    continue;
+                }
+
+                if (Text(cluster, "proxy-url") is { Length: > 0 } url)
                 {
                     proxies[name] = url.Trim();
+                }
+
+                if (Bool(cluster, "disable-compression"))
+                {
+                    uncompressed.Add(name);
                 }
             }
         }
@@ -147,7 +157,7 @@ internal static class KubeconfigReader
             }
         }
 
-        return new KubeconfigDocument(config, proxies, impersonations, tokenFiles);
+        return new KubeconfigDocument(config, proxies, impersonations, tokenFiles, uncompressed);
     }
 
     /// <summary>
@@ -498,14 +508,15 @@ internal static class KubeconfigReader
 
 /// <summary>
 /// A parsed kubeconfig: the client library's model, and what that model drops or cannot
-/// hold — each cluster's <c>proxy-url</c>, by cluster name, and each user entry's
+/// hold — each cluster's <c>proxy-url</c> and <c>disable-compression</c>, by cluster name, and each user entry's
 /// impersonation in client-go's shape and its <c>tokenFile</c>, by user name.
 /// </summary>
 internal sealed record KubeconfigDocument(
     K8SConfiguration Configuration,
     IReadOnlyDictionary<string, string> ProxyUrls,
     IReadOnlyDictionary<string, KubeconfigImpersonation> Impersonations,
-    IReadOnlyDictionary<string, string> TokenFiles)
+    IReadOnlyDictionary<string, string> TokenFiles,
+    IReadOnlySet<string> UncompressedClusters)
 {
     /// <summary>
     /// The <c>tokenFile</c> of user entry <paramref name="userName"/> as written (possibly
@@ -516,6 +527,9 @@ internal sealed record KubeconfigDocument(
 
     /// <summary>The <c>proxy-url</c> of cluster <paramref name="clusterName"/>, or null.</summary>
     public string? ProxyUrl(string clusterName) => ProxyUrls.TryGetValue(clusterName, out var url) ? url : null;
+
+    /// <summary>Whether cluster <paramref name="clusterName"/> sets <c>disable-compression: true</c> (<see cref="ApiServerHttpVersion"/>).</summary>
+    public bool DisablesCompression(string clusterName) => UncompressedClusters.Contains(clusterName);
 
     /// <summary>The impersonation of user entry <paramref name="userName"/> (possibly empty), or null when there is no such entry.</summary>
     public KubeconfigImpersonation? ImpersonationOf(string userName) =>

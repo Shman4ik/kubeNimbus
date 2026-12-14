@@ -16,10 +16,10 @@ namespace KubeNimbus.Core.Tests.Live;
 /// <para>
 /// <see cref="ConnectLikeTheAppAsync"/> is <c>ClusterTabViewModel.ConnectAsync</c>'s order
 /// with the Applications mode's start beside it: the client is built (the kubeconfig read,
-/// the CA, any exec plugin), then <c>/version</c>, the namespace list and the Helm probe go
-/// out together. Once <c>/version</c> answers, discovery and the metrics probe start, and so
-/// do the Applications mode's seven watches, which do not wait for discovery. The sidebar is
-/// discovery and the Helm probe; the first pod list follows the namespace list. Its phases
+/// the CA, any exec plugin), then <c>/version</c>, the namespace list, the Helm probe,
+/// discovery and the Applications mode's seven watches go out together. Once <c>/version</c>
+/// answers, the metrics probe reads the catalog and both modes take their lists from the
+/// shared watches. The sidebar is discovery and the Helm probe. Its phases
 /// are the ones <c>KUBENIMBUS_STARTUP_TRACE</c> writes from the real app
 /// (<c>docs/engineering/startup-performance.md</c>).
 /// </para>
@@ -101,7 +101,41 @@ public partial class ConnectLatencyLiveTests
         Console.WriteLine(table);
     }
 
-    private sealed record Measurement(IReadOnlyDictionary<string, TimeSpan> Phases, int Connections, Version Negotiated);
+    /// <summary>
+    /// The same connect against a large cluster over a long, narrow link: 300 ms, 20 Mbit/s and
+    /// TCP slow start, which is roughly a European office and an Australian cluster over a VPN.
+    /// Explicit, like the one above. The sandbox is too small to say anything here: point
+    /// <c>KUBENIMBUS_TEST_KUBECONFIG</c> at the cluster <c>scripts/bench-cluster.ps1</c> fills.
+    /// </summary>
+    [Test]
+    [Explicit]
+    [Timeout(1_200_000)]
+    public async Task Large_cluster_over_a_long_link(CancellationToken ct)
+    {
+        var context = await SandboxContextAsync();
+        using var directory = new TempDirectory("kubenimbus-live-latency");
+        var link = new Link(TimeSpan.FromMilliseconds(300), BitsPerSecond: 20_000_000);
+        const int runs = 3;
+
+        await MeasureAsync(context, directory.Path, HttpVersion.Version20, new Link(TimeSpan.Zero), ct); // warm-up
+        var samples = new List<Measurement>();
+        for (var i = 0; i < runs; i++)
+        {
+            samples.Add(await MeasureAsync(context, directory.Path, HttpVersion.Version20, link, ct));
+        }
+
+        foreach (var phase in samples[0].Phases.OrderBy(p => p.Value).Select(p => p.Key))
+        {
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"{phase,-20} {samples.Select(s => s.Phases[phase]).Order().ElementAt(runs / 2).TotalMilliseconds,8:F0} ms"));
+        }
+
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"received {samples.Max(s => s.BytesReceived) / 1024.0 / 1024.0:F1} MiB on {samples.Max(s => s.Connections)} connection(s)"));
+    }
+
+    private sealed record Measurement(
+        IReadOnlyDictionary<string, TimeSpan> Phases, int Connections, Version Negotiated, long BytesReceived);
 
     private static async Task<ClusterContext> SandboxContextAsync()
     {
@@ -116,11 +150,15 @@ public partial class ConnectLatencyLiveTests
     }
 
     /// <summary>One cold connect of <paramref name="context"/> through a fresh relay adding <paramref name="roundTrip"/>.</summary>
+    private static Task<Measurement> MeasureAsync(
+        ClusterContext context, string directory, Version version, TimeSpan roundTrip, CancellationToken ct) =>
+        MeasureAsync(context, directory, version, new Link(roundTrip), ct);
+
     private static async Task<Measurement> MeasureAsync(
-        ClusterContext context, string directory, Version version, TimeSpan roundTrip, CancellationToken ct)
+        ClusterContext context, string directory, Version version, Link link, CancellationToken ct)
     {
         var text = await File.ReadAllTextAsync(context.KubeconfigPath, ct);
-        using var relay = new DelayingTcpRelay(new Uri(ServerLine().Match(text).Groups[1].Value), roundTrip);
+        using var relay = new DelayingTcpRelay(new Uri(ServerLine().Match(text).Groups[1].Value), link);
 
         // The admin kubeconfig holds a client key: it lives in the test's own folder, deleted with it.
         var path = Path.Combine(directory, $"kubeconfig-{Guid.NewGuid():N}.yaml");
@@ -129,7 +167,7 @@ public partial class ConnectLatencyLiveTests
         {
             var cache = Path.Combine(directory, "discovery-" + Guid.NewGuid().ToString("N"));
             var (phases, negotiated) = await ConnectLikeTheAppAsync(context with { KubeconfigPath = path }, version, cache, ct);
-            return new Measurement(phases, relay.Connections, negotiated);
+            return new Measurement(phases, relay.Connections, negotiated, relay.BytesReceived);
         }
         finally
         {
@@ -156,8 +194,10 @@ public partial class ConnectLatencyLiveTests
         client.DiscoveryCacheDirectory = discoveryCache;
         Mark("credentials");
 
+        _ = client.Preload(ApplicationKinds.Select(k => (k, (string?)null)));
         var namespaces = client.ListResourceOnceAsync(ResourceDescriptor.Namespaces, cancellationToken: ct);
         var helm = client.HasHelmReleasesAsync(ct);
+        var catalog = client.GetResourceCatalogAsync(ct);
         Version negotiated;
         using (var response = await client.SendRequestAsync(HttpMethod.Get, "version", null, HttpCompletionOption.ResponseContentRead, ct))
         {
@@ -168,7 +208,6 @@ public partial class ConnectLatencyLiveTests
         Mark("version");
 
         using var watches = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var catalog = client.GetResourceCatalogAsync(ct);
         var metrics = client.IsMetricsApiAvailableAsync(ct);
 
         var sidebar = Task.Run(async () =>
@@ -180,13 +219,18 @@ public partial class ConnectLatencyLiveTests
             Mark("sidebar");
         }, ct);
 
-        var openWatches = new List<Task>();
+        var openWatches = new System.Collections.Concurrent.ConcurrentBag<Task>();
         var applications = Task.Run(async () =>
         {
             var synced = ApplicationKinds.Select(_ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).ToArray();
             for (var i = 0; i < ApplicationKinds.Length; i++)
             {
                 openWatches.Add(HoldWatchAsync(client, ApplicationKinds[i], synced[i], watches.Token));
+            }
+
+            foreach (var (kind, task) in ApplicationKinds.Zip(synced, (k, s) => (k.Plural, s.Task)))
+            {
+                _ = task.ContinueWith(_ => Mark("  " + kind), TaskScheduler.Default);
             }
 
             await Task.WhenAll(synced.Select(s => s.Task));
@@ -197,7 +241,9 @@ public partial class ConnectLatencyLiveTests
         {
             await namespaces;
             Mark("namespaces");
-            await client.ListResourceOnceAsync(ResourceDescriptor.Pods, cancellationToken: ct);
+            var synced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            openWatches.Add(HoldWatchAsync(client, ResourceDescriptor.Pods, synced, watches.Token));
+            await synced.Task;
             Mark("resources list");
         }, ct);
 
@@ -213,7 +259,7 @@ public partial class ConnectLatencyLiveTests
     {
         try
         {
-            await foreach (var change in client.WatchResourceAsync(kind, cancellationToken: ct))
+            await foreach (var change in client.Watches.WatchAsync(kind, cancellationToken: ct))
             {
                 if (change.Type == ResourceEventType.Synced)
                 {
@@ -235,8 +281,15 @@ public partial class ConnectLatencyLiveTests
 }
 
 /// <summary>
+/// The link the relay stands in for. With <paramref name="BitsPerSecond"/> set, each direction
+/// of each connection is paced the way TCP paces it: ten segments in the first round trip,
+/// doubling every round trip after it, up to the link's rate.
+/// </summary>
+internal sealed record Link(TimeSpan RoundTrip, double? BitsPerSecond = null);
+
+/// <summary>
 /// A loopback TCP relay to an upstream address that delays every byte by half of
-/// <paramref name="roundTrip"/> in each direction, and each new connection by a whole one
+/// <paramref name="link"/>'s round trip in each direction, and each new connection by a whole one
 /// (the TCP handshake it stands in for). It never looks inside the bytes, so TLS, ALPN and
 /// whichever HTTP version the two ends agree on pass through unchanged.
 /// </summary>
@@ -247,13 +300,16 @@ internal sealed class DelayingTcpRelay : IDisposable
     private readonly string _host;
     private readonly int _port;
     private readonly TimeSpan _roundTrip;
+    private readonly double? _bytesPerSecond;
     private int _connections;
+    private long _bytesReceived;
 
-    public DelayingTcpRelay(Uri upstream, TimeSpan roundTrip)
+    public DelayingTcpRelay(Uri upstream, Link link)
     {
         _host = upstream.Host;
         _port = upstream.Port;
-        _roundTrip = roundTrip;
+        _roundTrip = link.RoundTrip;
+        _bytesPerSecond = link.BitsPerSecond / 8;
         _listener.Start();
         _ = Task.Run(AcceptLoopAsync);
     }
@@ -262,6 +318,9 @@ internal sealed class DelayingTcpRelay : IDisposable
 
     /// <summary>TCP connections the client opened through the relay.</summary>
     public int Connections => Volatile.Read(ref _connections);
+
+    /// <summary>Bytes the server sent through the relay, TLS included.</summary>
+    public long BytesReceived => Interlocked.Read(ref _bytesReceived);
 
     public void Dispose()
     {
@@ -303,8 +362,8 @@ internal sealed class DelayingTcpRelay : IDisposable
                     await Task.Delay(_roundTrip, _stop.Token);
                 }
 
-                var up = PumpAsync(downstream.GetStream(), upstream.Client);
-                var down = PumpAsync(upstream.GetStream(), downstream.Client);
+                var up = PumpAsync(downstream.GetStream(), upstream.Client, received: false);
+                var down = PumpAsync(upstream.GetStream(), downstream.Client, received: true);
                 await Task.WhenAny(up, down);
                 await Task.WhenAll(up, down).WaitAsync(TimeSpan.FromSeconds(5), _stop.Token);
             }
@@ -319,7 +378,7 @@ internal sealed class DelayingTcpRelay : IDisposable
     /// trip after it arrived, in order. Never throws: a connection the client or the server
     /// closed, or the relay being stopped, simply ends the copy.
     /// </summary>
-    private async Task PumpAsync(Stream from, Socket to)
+    private async Task PumpAsync(Stream from, Socket to, bool received)
     {
         var oneWay = _roundTrip / 2;
         var chunks = Channel.CreateUnbounded<(byte[] Bytes, long Due)>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
@@ -345,13 +404,29 @@ internal sealed class DelayingTcpRelay : IDisposable
             }
         });
 
-        var buffer = new byte[64 * 1024];
+        // Small reads when paced, so that a chunk is never much larger than the window it is paced by.
+        var buffer = new byte[_bytesPerSecond is null ? 64 * 1024 : 4 * 1024];
+        double window = 10 * 1460;
+        var free = Stopwatch.GetTimestamp();
         try
         {
             int read;
             while ((read = await from.ReadAsync(buffer, _stop.Token)) > 0)
             {
-                var due = Stopwatch.GetTimestamp() + (long)(oneWay.TotalSeconds * Stopwatch.Frequency);
+                if (received)
+                {
+                    Interlocked.Add(ref _bytesReceived, read);
+                }
+
+                var sent = Stopwatch.GetTimestamp();
+                if (_bytesPerSecond is { } ceiling)
+                {
+                    sent = free = Math.Max(sent, free)
+                        + (long)(read / Math.Min(window / _roundTrip.TotalSeconds, ceiling) * Stopwatch.Frequency);
+                    window += read * Math.Log(2);
+                }
+
+                var due = sent + (long)(oneWay.TotalSeconds * Stopwatch.Frequency);
                 chunks.Writer.TryWrite((buffer[..read], due));
             }
         }

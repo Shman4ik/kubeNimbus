@@ -111,6 +111,11 @@ $env:KUBECONFIG = ".sandbox/kubeconfig.yaml"
 dotnet run --project src/KubeNimbus.App
 ```
 
+`./scripts/bench-cluster.ps1` makes a second container filled like a busy cluster (300
+Deployments, 3,000 ReplicaSets, 1,500 pods) for the startup benchmark in
+[`docs/engineering/startup-performance.md`](../docs/engineering/startup-performance.md). It takes
+about a quarter of an hour, and the sandbox has to be stopped while it runs.
+
 Tear down with `./scripts/sandbox-down.ps1` (or `.sh`). Re-running `sandbox-up`
 reuses a live container and re-applies the manifests; `-Recreate` / `--recreate`
 starts from scratch.

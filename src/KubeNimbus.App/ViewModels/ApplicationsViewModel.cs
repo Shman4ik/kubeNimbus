@@ -76,6 +76,8 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IAsyncDisp
     private DispatcherTimer? _clockTimer;
     private bool _wanted;
     private int _rebuildGeneration;
+    private bool _rebuilding;
+    private bool _rebuildAgain;
 
     public ApplicationsViewModel(ClusterTabViewModel tab)
     {
@@ -158,6 +160,14 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IAsyncDisp
     /// </summary>
     public bool ShowsConnectionFailure => _tab.HasConnectionFailure && !_tab.IsConnecting && (!HasStarted || !_tab.IsConnected);
 
+    /// <summary>
+    /// The built-in kinds' lists, when this mode is on screen and has not read them: what the
+    /// tab asks for beside <c>/version</c> (<see cref="ClusterClient.Preload"/>), so that
+    /// <see cref="StartAsync"/> finds them under way. None otherwise.
+    /// </summary>
+    internal IEnumerable<ResourceDescriptor> PreloadKinds() =>
+        _wanted && !HasStarted ? WatchedKinds.Select(k => WellKnown(k.Group, k.Kind, k.Plural)) : [];
+
     private void TryStart()
     {
         if (!_wanted || HasStarted || !_tab.IsConnected)
@@ -212,6 +222,7 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IAsyncDisp
         _clockTimer = null;
         _readingCatalog = false;
         ConnectionWarning = null;
+        _rebuildGeneration++;
         RebuildNow();
         HasStarted = false;
         RefreshStates();
@@ -546,7 +557,13 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IAsyncDisp
                 break;
         }
 
-        if (DeferRebuilds)
+        if (DeferRebuilds && evt.Type == ResourceEventType.Synced && _ordered.Count == 0)
+        {
+            // The first rows: nothing is on screen, so there is nothing to coalesce for.
+            _rebuildTimer?.Stop();
+            _ = RebuildInBackgroundAsync();
+        }
+        else if (DeferRebuilds)
         {
             ScheduleRebuild();
         }
@@ -646,14 +663,45 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IAsyncDisp
         ApplyAssessments(snapshot, Assess(snapshot));
     }
 
+    /// <summary>
+    /// One rebuild at a time, and every one that is started is shown. Events that arrive
+    /// meanwhile ask for another through <see cref="ScheduleRebuild"/>, which waits for this one.
+    /// </summary>
+    /// <remarks>
+    /// Each tick used to start a rebuild of its own and drop the result of one still running.
+    /// On a cluster whose assessment takes longer than <see cref="RebuildDelay"/> that dropped
+    /// every result for as long as the lists kept arriving, so nothing showed until the last page.
+    /// </remarks>
     private async Task RebuildInBackgroundAsync()
     {
-        var generation = ++_rebuildGeneration;
-        var snapshot = TakeSnapshot();
-        var assessed = await Task.Run(() => Assess(snapshot));
-        if (generation == _rebuildGeneration)
+        if (_rebuilding)
         {
-            ApplyAssessments(snapshot, assessed);
+            _rebuildAgain = true;
+            return;
+        }
+
+        _rebuilding = true;
+        try
+        {
+            var generation = _rebuildGeneration;
+            var snapshot = TakeSnapshot();
+            var assessed = await Task.Run(() => Assess(snapshot));
+
+            // Suspended meanwhile: these rows belong to a connection that is gone.
+            if (generation == _rebuildGeneration)
+            {
+                ApplyAssessments(snapshot, assessed);
+            }
+        }
+        finally
+        {
+            _rebuilding = false;
+        }
+
+        if (_rebuildAgain)
+        {
+            _rebuildAgain = false;
+            ScheduleRebuild();
         }
     }
 

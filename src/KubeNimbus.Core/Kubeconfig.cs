@@ -506,9 +506,15 @@ public static partial class Kubeconfig
 
             // The plugin runs here, once, and its credential seeds the client's token
             // provider; the library would run it again on the first request (#283).
-            var execProvider = user?.UserCredentials is { ExternalExecution: not null } execCredentials
-                ? ExecCredentialProvider.RunInto(execCredentials)
-                : null;
+            // The TCP connection is opened beside it: the plugin is the one wait here worth filling.
+            var endpoint = config.Clusters?.FirstOrDefault(c => c.Name == clusterName)?.ClusterEndpoint;
+            EarlyConnection? early = null;
+            SeededExecTokenProvider? execProvider = null;
+            if (user?.UserCredentials is { ExternalExecution: not null } execCredentials)
+            {
+                early = proxy is null ? EarlyConnection.Start(endpoint?.Server) : null;
+                execProvider = ExecCredentialProvider.RunInto(execCredentials);
+            }
 
             // An entry with no credential in it (`user: {}`) connects anonymously, as kubectl
             // does; the library refuses it as a user with no credentials (#273).
@@ -523,7 +529,6 @@ public static partial class Kubeconfig
             // bundle with a block that does not parse (Apple's "Unknown format in import") before
             // this reader could say which field is broken, where Windows and Linux load the first
             // block and leave the rest to this.
-            var endpoint = config.Clusters?.FirstOrDefault(c => c.Name == clusterName)?.ClusterEndpoint;
             var authorities = endpoint is { SkipTlsVerify: false }
                 ? ClusterCertificateAuthority.Read(endpoint, file.DirectoryName)
                 : null;
@@ -552,7 +557,14 @@ public static partial class Kubeconfig
                 };
             }
 
-            return new ClientSetup(configuration, proxy, impersonation);
+            if (early is not null)
+            {
+                configuration.FirstMessageHandlerSetup = early.Attach;
+            }
+
+            return new ClientSetup(
+                configuration, proxy, impersonation,
+                DisableCompression: clusterName is not null && document.DisablesCompression(clusterName));
         });
 
     /// <summary>
@@ -658,9 +670,10 @@ public sealed record KubeconfigReadFailure(string Path, string Message);
 public sealed record KubeconfigCandidate(string Path, bool Exists, string Source, bool IsFolder = false);
 
 /// <summary>
-/// A client configuration, the proxy it was built with (null when direct), and the user
-/// entry's impersonation (null when it asks for none) — the two things the library's
-/// configuration cannot carry.
+/// A client configuration, the proxy it was built with (null when direct), the user
+/// entry's impersonation (null when it asks for none), and whether the cluster entry turns
+/// response compression off — the things the library's configuration cannot carry.
 /// </summary>
 internal sealed record ClientSetup(
-    KubernetesClientConfiguration Configuration, IWebProxy? Proxy, KubeconfigImpersonation? Impersonation = null);
+    KubernetesClientConfiguration Configuration, IWebProxy? Proxy, KubeconfigImpersonation? Impersonation = null,
+    bool DisableCompression = false);

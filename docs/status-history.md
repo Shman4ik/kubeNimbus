@@ -3369,3 +3369,17 @@ a start. #368: no defect found; four follows over one HTTP/2 client stayed open 
 the sandbox (`QuietFollowLiveTests`, explicit), and the issue stays open until G-21 runs inside the
 QA VM. Verified: Core 1127 passed and 17 skipped, App 917 of 917, mutation checks on both fixes.
 Unverified: the pod read and the pod watch in a running app (desktop checks 1 and 2).
+
+### Distant clusters: compressed answers and a connect in one round trip (2026-12-14)
+
+The owner's work cluster is in Australia, and its Applications page took long to fill. The main
+cause: kubeNimbus never asked for gzip, so every list crossed the network as plain JSON. Requests now
+accept it (`disable-compression` on the cluster entry turns it off); the first lists and discovery go
+out with `/version` (`ClusterClient.Preload`); discovery is confirmed by ETag at any age; pages after
+the first ask for 2,500 objects; the TCP connection opens while an exec plugin runs
+(`EarlyConnection`); and the Applications list no longer drops a rebuild that takes over 200 ms. On a
+generated cluster of 1,500 pods at 300 ms and 20 Mbit/s the whole read went from 36.1 s to 5.3 s, and
+at 150 ms on the sandbox from 743 ms to 544 ms. Verified: Core 1165 with 21 skipped against a fresh
+sandbox, App 927 of 927, `--stress`. One Core test failed once in that run, through a race in its own
+stub server (fixed). Unverified: a running app, a real cluster far away, the gain of the early
+connection behind a real plugin, and the rebuild change, which has no test of its own.

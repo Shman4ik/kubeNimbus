@@ -1025,25 +1025,34 @@ public sealed partial class ClusterTabViewModel : ObservableObject, IAsyncDispos
 
             // /version is the reachability check: a cluster that cannot be reached fails here,
             // once, with one report. The namespace list and the Helm probe need nothing from
-            // it, so they go out with it: under HTTP/2 they share the connection it opens and
-            // answer with it, a round trip sooner than after it. Their own failures go
-            // unreported when /version fails (docs/engineering/startup-performance.md). None
-            // of them runs the exec plugin; the build above did, once (#283).
+            // it, and neither do discovery and the first screen's lists, so they all go out with
+            // it: under HTTP/2 they share the connection it opens and answer with it, a round
+            // trip sooner than after it. Their own failures go unreported when /version fails
+            // (docs/engineering/startup-performance.md). None of them runs the exec plugin; the
+            // build above did, once (#283).
             var early = new CancellationTokenSource();
             var versionRequest = client.GetServerVersionAsync(early.Token);
+            var preload = client.Preload(FirstLists());
             var namespaceList = client.ListResourceOnceAsync(ResourceDescriptor.Namespaces, cancellationToken: early.Token);
             var helmProbe = client.HasHelmReleasesAsync(early.Token);
+            var discovery = client.GetResourceCatalogAsync(early.Token);
+            var storedPreload = PreloadStoredKindAsync(client, early.Token);
+
+            // The sidebar asks for the catalog itself, and again if this attempt failed.
+            ObserveFailure(discovery);
             k8s.Models.VersionInfo version;
             try
             {
-                // Whichever of the three hears an unreachable server first reports it: under
+                // Whichever of them hears an unreachable server first reports it: under
                 // HTTP/2 they wait on one connection attempt at a time, and /version could be
                 // the one that waited for a second attempt (TransportFailure).
-                version = await TransportFailure.FirstOf(versionRequest, namespaceList, helmProbe);
+                version = await TransportFailure.FirstOf(versionRequest, namespaceList, helmProbe, discovery, preload);
             }
             catch
             {
                 await early.CancelAsync();
+                await storedPreload;
+                client.EndPreload();
                 ObserveFailure(versionRequest);
                 ObserveFailure(namespaceList);
                 ObserveFailure(helmProbe);
@@ -1075,7 +1084,10 @@ public sealed partial class ClusterTabViewModel : ObservableObject, IAsyncDispos
             {
                 ConnectionWarning = $"Could not load the resource catalog: {ex.Message}";
             }
-
+            finally
+            {
+                _ = EndPreloadAsync(client);
+            }
         }
         catch (Exception ex)
         {
@@ -1097,6 +1109,74 @@ public sealed partial class ClusterTabViewModel : ObservableObject, IAsyncDispos
         finally
         {
             IsConnecting = false;
+        }
+    }
+
+    /// <summary>
+    /// The lists this tab is about to show whatever the server answers, to be asked for beside
+    /// <c>/version</c>: the Applications mode's, when that mode is on screen for this tab, and the
+    /// Resources list's where it opens on Pods (<see cref="StartInitialPods"/>). A guess that
+    /// turns out wrong (a saved namespace deleted since) is stopped by
+    /// <see cref="ClusterClient.EndPreload"/>.
+    /// </summary>
+    internal IEnumerable<(ResourceDescriptor Descriptor, string? Namespace)> FirstLists()
+    {
+        foreach (var descriptor in Applications.PreloadKinds())
+        {
+            yield return (descriptor, null);
+        }
+
+        if (RestoreKindKey is null or "/Pod" && RestoreNamespaces is not { Count: > 1 })
+        {
+            yield return (ResourceDescriptor.Pods, string.IsNullOrEmpty(RestoreNamespace) ? null : RestoreNamespace);
+        }
+    }
+
+    /// <summary>
+    /// Stops the early lists nobody took. The lists that do take them subscribe from the thread
+    /// pool just after the connect, so they get a moment first: ending the preload under one
+    /// would cost it the round trip the preload saved.
+    /// </summary>
+    private static async Task EndPreloadAsync(ClusterClient client)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(5));
+        client.EndPreload();
+    }
+
+    /// <summary>
+    /// The first screen's one list whose path only discovery knows, at the version the last
+    /// launch found: Argo CD's Applications in the Applications mode, the restored kind in the
+    /// Resources mode. It only guesses which path to ask for early. Discovery still decides what
+    /// is read, and a guess it does not confirm is stopped unread.
+    /// </summary>
+    private async Task PreloadStoredKindAsync(ClusterClient client, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var applications = Applications.PreloadKinds().Any();
+            if ((!applications && RestoreKindKey is null or "/Pod")
+                || await client.PeekStoredCatalogAsync(cancellationToken) is not { } stored
+                || cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (applications)
+            {
+                if (ArgoCd.ApplicationDescriptor(stored) is { } argo)
+                {
+                    _ = client.Watches.Preload([(argo, null)]);
+                }
+            }
+            else if (RestoreNamespaces is not { Count: > 1 }
+                && stored.FirstOrDefault(d => GridLayoutStore.KeyFor(d) == RestoreKindKey) is { } kind)
+            {
+                _ = client.Watches.Preload([(kind, string.IsNullOrEmpty(RestoreNamespace) ? null : RestoreNamespace)]);
+            }
+        }
+        catch (Exception)
+        {
+            // A guess: the list is asked for again once discovery answers.
         }
     }
 

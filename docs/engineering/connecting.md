@@ -26,7 +26,8 @@ proxy) does, on the thread pool, in this order:
    impersonation and `tokenFile` (below);
 4. runs an exec plugin once (`ExecCredentialProvider`, below), inside `ExecCredentialCapture`
    so a failure is reported by what the plugin said, and writes its credential into the
-   in-memory model; clears the context's user when the entry carries no credential at all
+   in-memory model, while `EarlyConnection` opens the TCP connection beside it
+   ([startup-performance](startup-performance.md)); clears the context's user when the entry carries no credential at all
    (below); and builds the configuration with `BuildConfigFromConfigObject`, then gives it the
    token provider the credential needs (a seeded exec provider, or `TokenFileProvider`);
 5. replaces the configuration's CA with every certificate of a `certificate-authority(-data)`
@@ -140,6 +141,11 @@ which the handler's proxy never reaches.
   built from scheme, host and port — `GetLeftPart(Authority)` keeps the userinfo, and the
   first cut leaked it into `WebProxy.Address` that way (`KubeconfigProxyTests` caught it).
 - Without `proxy-url` nothing changes: the ambient `HTTPS_PROXY` behaviour is untouched.
+
+`disable-compression: true` on the cluster entry, which the library's model drops as well, is read
+in the same pass (`KubeconfigDocument.DisablesCompression`). It turns gzip off for that cluster, as
+it does for kubectl; without it every request accepts gzip
+([startup-performance](startup-performance.md)).
 
 Tested against a loopback stand-in that plays an HTTP proxy for a `.invalid` host (RFC 6761
 names resolve nowhere, so the request can only succeed through the proxy), and end to end by
