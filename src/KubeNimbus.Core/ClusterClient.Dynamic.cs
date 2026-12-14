@@ -11,7 +11,19 @@ namespace KubeNimbus.Core;
 /// </summary>
 public sealed partial class ClusterClient
 {
+    /// <summary>The first page of a list: what the reader is waiting to see.</summary>
     private const int DynamicListPageSize = 500;
+
+    /// <summary>
+    /// Every page after the first. Pages cannot be asked for side by side, because each one's
+    /// <c>continue</c> token is in the one before, so a list costs a round trip per page: 3 000
+    /// ReplicaSets in pages of 500 were six of them, two seconds at 300 ms that are nothing but
+    /// waiting. By the second page there are rows on screen, so the rest comes in larger pieces.
+    /// </summary>
+    private const int FollowingPageSize = 2500;
+
+    private static int PageSizeAfter(string? continueToken) =>
+        string.IsNullOrEmpty(continueToken) ? DynamicListPageSize : FollowingPageSize;
 
     /// <summary>
     /// Live stream of one resource kind, informer-style: a Reset, one Added per existing
@@ -37,6 +49,7 @@ public sealed partial class ClusterClient
             listPath: descriptor.CollectionPath(descriptor.Namespaced ? @namespace : null),
             listPage: (continueToken, ct) => ListResourcePageAsync(
                 descriptor, @namespace, continueToken, ct, fieldSelector: fieldSelector, labelSelector: labelSelector,
+                pageSize: PageSizeAfter(continueToken),
                 skipped: message => connectionLost?.Invoke(new UnreadableObjectException(message))),
             // Watch frames do carry kind/apiVersion, so this is a clone in
             // practice — routing both sources through one factory is what keeps
@@ -64,7 +77,8 @@ public sealed partial class ClusterClient
         do
         {
             var (items, next, _) = await ListResourcePageAsync(
-                descriptor, @namespace, continueToken, cancellationToken, fieldSelector, labelSelector).ConfigureAwait(false);
+                descriptor, @namespace, continueToken, cancellationToken, fieldSelector, labelSelector,
+                PageSizeAfter(continueToken)).ConfigureAwait(false);
             result.AddRange(items);
             continueToken = next;
         } while (!string.IsNullOrEmpty(continueToken));

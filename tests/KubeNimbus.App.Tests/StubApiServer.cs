@@ -84,8 +84,9 @@ internal sealed class StubApiServer : IDisposable
     public void RespondWhenQueryContains(string method, string path, string queryPart, HttpStatusCode status, string body) =>
         _queryResponses.Add((method, path, queryPart, status, body));
 
-    public ClusterClient Connect() => ClusterClient.Connect(new ClusterContext(
-        "stub", "stub", null, "stub", Path.Combine(_directory, "kubeconfig.yaml")));
+    public ClusterContext Context => new("stub", "stub", null, "stub", Path.Combine(_directory, "kubeconfig.yaml"));
+
+    public ClusterClient Connect() => ClusterClient.Connect(Context);
 
     /// <summary>The Status body a real API server sends with a 403, naming the subject, verb and resource.</summary>
     public static string Forbidden(string name) =>

@@ -1,4 +1,5 @@
 using System.Net;
+using KubeNimbus.Core.Tests.Live;
 
 namespace KubeNimbus.Core.Tests;
 
@@ -51,6 +52,19 @@ public class ApiServerHttpVersionTests
         await Assert.That(handler.KeepAlivePingPolicy).IsEqualTo(HttpKeepAlivePingPolicy.WithActiveRequests);
         await Assert.That(handler.KeepAlivePingDelay).IsEqualTo(TimeSpan.FromSeconds(30));
         await Assert.That(handler.KeepAlivePingTimeout).IsEqualTo(TimeSpan.FromSeconds(15));
+    }
+
+    [Test]
+    [Arguments("", "gzip")]
+    [Arguments("    disable-compression: true\n", null)]
+    public async Task A_request_accepts_gzip_unless_the_cluster_entry_disables_it(string clusterField, string? expected)
+    {
+        using var server = new ScriptedApiServer(_ => new ScriptedResponse(200, ScriptedApiServer.VersionBody));
+        using var directory = new TempDirectory("kubenimbus-gzip");
+        using var client = await server.ConnectAsync(directory.Path, clusterField);
+        await client.GetServerVersionAsync();
+
+        await Assert.That(server.Requests.Single().Headers.GetValueOrDefault("Accept-Encoding")).IsEqualTo(expected);
     }
 
     [Test]

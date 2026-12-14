@@ -55,6 +55,15 @@ namespace KubeNimbus.Core;
 /// It is a ceiling on unread data per stream, not memory taken up front, and every stream
 /// kubeNimbus opens is read as fast as it arrives.
 /// </para>
+/// <para>
+/// <b>Compressed responses.</b> Every request accepts gzip, as Go's transport makes kubectl's
+/// do. An API server compresses a list or a discovery document above 128 KB and nothing else: a
+/// watch, a log follow and a small answer arrive as they are. Kubernetes JSON shrinks to a
+/// tenth or less, and over a long link the size is most of the wait, because TCP needs a round
+/// trip for every doubling of what it sends. <c>disable-compression: true</c> on the kubeconfig's
+/// cluster entry turns it off, as it does for kubectl. Only gzip, the one encoding an API
+/// server offers.
+/// </para>
 /// </remarks>
 internal static class ApiServerHttpVersion
 {
@@ -74,9 +83,13 @@ internal static class ApiServerHttpVersion
     /// <summary>The version this process asks for.</summary>
     internal static Version Current => For(Environment.GetEnvironmentVariable(DisableVariable));
 
-    /// <summary>The handler settings HTTP/2 needs; see the class remarks.</summary>
-    internal static void Configure(SocketsHttpHandler handler)
+    /// <summary>
+    /// The handler settings HTTP/2 needs, and gzip unless <paramref name="compress"/> is false;
+    /// see the class remarks.
+    /// </summary>
+    internal static void Configure(SocketsHttpHandler handler, bool compress = true)
     {
+        handler.AutomaticDecompression = compress ? DecompressionMethods.GZip : DecompressionMethods.None;
         handler.EnableMultipleHttp2Connections = true;
         handler.InitialHttp2StreamWindowSize = StreamWindow;
         handler.KeepAlivePingDelay = PingDelay;

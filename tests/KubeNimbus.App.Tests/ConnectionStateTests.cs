@@ -152,6 +152,74 @@ public class ConnectionStateTests
     }
 
     /// <summary>
+    /// The first screen's lists go out with <c>/version</c>, not after it: every request here is
+    /// held unanswered, and all of them have arrived. Once <c>/version</c> answers, both modes
+    /// take the lists already under way, so each is asked for once.
+    /// </summary>
+    [Test]
+    public async Task The_first_lists_are_asked_for_before_the_version_answers_and_only_once()
+    {
+        TestObjects.RedirectStores();
+        string[] lists =
+        [
+            "/apis/apps/v1/deployments", "/apis/apps/v1/statefulsets", "/apis/apps/v1/daemonsets", "/apis/batch/v1/cronjobs",
+            "/apis/batch/v1/jobs", "/apis/apps/v1/replicasets", "/api/v1/pods",
+        ];
+        using var server = new StubApiServer { Gate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        server.Respond("GET", "/version", System.Net.HttpStatusCode.OK, """{"major":"1","minor":"31","gitVersion":"v1.31.0"}""");
+        server.Respond("GET", "/api/v1/namespaces", System.Net.HttpStatusCode.OK, """{"kind":"NamespaceList","metadata":{},"items":[]}""");
+        foreach (var list in lists)
+        {
+            // No resourceVersion: listed once and held, so a second request is a second list.
+            server.Respond("GET", list, System.Net.HttpStatusCode.OK, """{"kind":"List","metadata":{},"items":[]}""");
+        }
+
+        var tab = new ClusterTabViewModel(server.Context);
+        tab.Applications.Activate();
+        var connect = tab.ConnectCommand.ExecuteAsync(null);
+        string[] expected = ["/version", "/api", "/apis", "/api/v1/namespaces", "/api/v1/secrets", .. lists];
+        try
+        {
+            await WaitForAsync(() => expected.All(p => server.Requests.Any(r => r.Path == p)));
+            await Assert.That(expected.Where(p => server.Requests.All(r => r.Path != p))).IsEmpty();
+            await Assert.That(tab.IsConnected).IsFalse();
+
+            server.Gate.TrySetResult(true);
+            await connect.WaitAsync(TimeSpan.FromSeconds(10));
+            await Assert.That(tab.IsConnected).IsTrue();
+            await Assert.That(tab.Applications.HasStarted).IsTrue();
+            await Task.Delay(200);
+            await Assert.That(lists.Where(l => server.Requests.Count(r => r.Path == l) != 1)).IsEmpty();
+        }
+        finally
+        {
+            await tab.Applications.DisposeAsync();
+            tab.Client?.Dispose();
+        }
+    }
+
+    /// <summary>A tab whose Applications mode is not on screen asks for none of its lists.</summary>
+    [Test]
+    public async Task A_tab_in_the_resources_mode_asks_early_for_its_own_list_only()
+    {
+        var tab = new ClusterTabViewModel(new ClusterContext("x", "x", null, "x", "none")) { RestoreKindKey = "/Pod", RestoreNamespace = "payments" };
+        await Assert.That(tab.FirstLists().Select(l => l.Descriptor.CollectionPath(l.Namespace)))
+            .IsEquivalentTo(["api/v1/namespaces/payments/pods"]);
+
+        tab = new ClusterTabViewModel(tab.Context) { RestoreKindKey = "apps/Deployment" };
+        await Assert.That(tab.FirstLists()).IsEmpty();
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!condition() && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(20);
+        }
+    }
+
+    /// <summary>
     /// The tab is connected once <c>/version</c> answers and still connecting while
     /// discovery runs, and the Applications reads start in that gap. On an EKS cluster signed
     /// in through AWS SSO the gap was seconds, and the page drew three states in one cell:

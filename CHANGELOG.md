@@ -11,7 +11,22 @@ it as the GitHub Release body, so headings must match tags exactly
 
 ## [Unreleased]
 
+### Changed
+
+- **Distant clusters open much faster.** kubeNimbus now asks the API server for compressed
+  answers, as kubectl does. It also sends the first screen's lists together with its first
+  request, reads long lists in fewer pages, and opens the connection while a sign-in command
+  such as `aws eks get-token` is still running. On a test cluster with 1,500 pods, 300 ms away
+  over a 20 Mbit/s link, the Applications list is complete in about 5 seconds instead of 36.
+  `disable-compression: true` on a kubeconfig cluster entry is honoured, as in kubectl.
+- The list of resource types is checked with the server on every connect instead of being
+  downloaded again every six hours, so a newly installed CRD shows up on the next connect.
+
 ### Fixed
+
+- **The Applications list fills in as it loads on large clusters.** Where working out the health
+  of every application took longer than a fifth of a second, the list could stay empty until the
+  last page had arrived.
 
 - **A workload's logs no longer freeze the window while a long history loads.** Opening
   "Everything" on busy pods held the window while every line was counted one at a time. Each

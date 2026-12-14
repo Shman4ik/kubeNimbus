@@ -266,16 +266,16 @@ public class DiscoveryHttpTests
                 context.Response.StatusCode = (int)status;
                 context.Response.ContentType = "application/json";
                 context.Response.ContentLength64 = bytes.Length;
+
+                // Before the answer, not after it: the client's next request can arrive ahead of
+                // a decrement that follows, and be counted beside the one it replaced.
+                Interlocked.Decrement(ref _inFlight);
                 await context.Response.OutputStream.WriteAsync(bytes);
                 context.Response.Close();
             }
             catch (Exception)
             {
                 // The listener closing mid-answer at the end of a test.
-            }
-            finally
-            {
-                Interlocked.Decrement(ref _inFlight);
             }
         }
 

@@ -16,17 +16,41 @@ public sealed partial class ClusterClient
     /// version), skipping subresources (e.g. "pods/status") and non-listable
     /// entries. Order is not guaranteed — callers group/sort for the sidebar.
     /// </summary>
-    public async Task<IReadOnlyList<ResourceDescriptor>> DiscoverResourcesAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ResourceDescriptor>> DiscoverResourcesAsync(CancellationToken cancellationToken = default) =>
+        (await DiscoverAsync(held: null, cancellationToken).ConfigureAwait(false)).Resources;
+
+    /// <summary>What a discovery found, and the ETags to ask with next time (null when the answer was not aggregated).</summary>
+    private readonly record struct Discovered(
+        IReadOnlyList<ResourceDescriptor> Resources, bool Unchanged = false, string? CoreETag = null, string? GroupsETag = null);
+
+    /// <summary>
+    /// Discovery, telling the server what <paramref name="held"/> already has. Each half the
+    /// server answers with 304 is taken from there; aggregated discovery is the only kind that
+    /// carries an ETag, so a server without it never answers one.
+    /// </summary>
+    private async Task<Discovered> DiscoverAsync(DiscoveryCacheEntry? held, CancellationToken cancellationToken)
     {
         _discoveryComplete = true;
-        var endpoints = await Task.WhenAll(FetchDiscoveryAsync("api", cancellationToken),
-            FetchDiscoveryAsync("apis", cancellationToken)).ConfigureAwait(false);
-        using var core = endpoints[0];
-        using var grouped = endpoints[1];
-        var coreAggregated = ParseAggregatedDiscovery(core?.RootElement);
-        var groupedAggregated = ParseAggregatedDiscovery(grouped?.RootElement);
+        var answers = await Task.WhenAll(FetchDiscoveryAsync("api", held?.CoreETag, cancellationToken),
+            FetchDiscoveryAsync("apis", held?.GroupsETag, cancellationToken)).ConfigureAwait(false);
+        using var core = answers[0].Document;
+        using var grouped = answers[1].Document;
+        if (held is not null && answers[0].NotModified && answers[1].NotModified)
+            return new Discovered(held.Resources, Unchanged: true);
+
+        IReadOnlyList<ResourceDescriptor>? coreAggregated = held is not null && answers[0].NotModified
+            ? [.. held.Resources.Where(r => r.Group.Length == 0)]
+            : ParseAggregatedDiscovery(core?.RootElement);
+        IReadOnlyList<ResourceDescriptor>? groupedAggregated = held is not null && answers[1].NotModified
+            ? [.. held.Resources.Where(r => r.Group.Length > 0)]
+            : ParseAggregatedDiscovery(grouped?.RootElement);
         if (coreAggregated is not null && groupedAggregated is not null)
-            return [.. coreAggregated, .. groupedAggregated];
+        {
+            var (coreETag, groupsETag) = (answers[0].ETag, answers[1].ETag);
+            return coreETag is null || groupsETag is null
+                ? new Discovered([.. coreAggregated, .. groupedAggregated])
+                : new Discovered([.. coreAggregated, .. groupedAggregated], CoreETag: coreETag, GroupsETag: groupsETag);
+        }
 
         var coreTask = coreAggregated is not null
             ? Task.FromResult(coreAggregated)
@@ -106,7 +130,7 @@ public sealed partial class ClusterClient
         }
 
         if (groupedAggregated is not null) result.AddRange(groupedAggregated);
-        return result;
+        return new Discovered(result);
     }
 
     /// <summary>
@@ -149,14 +173,24 @@ public sealed partial class ClusterClient
         "application/json;g=apidiscovery.k8s.io;v=v2;as=APIGroupDiscoveryList," +
         "application/json;g=apidiscovery.k8s.io;v=v2beta1;as=APIGroupDiscoveryList,application/json";
 
-    private async Task<JsonDocument?> FetchDiscoveryAsync(string path, CancellationToken ct)
+    /// <summary>One discovery endpoint's answer: a document with its ETag, "not modified" (with the ETag asked about), or neither.</summary>
+    private readonly record struct DiscoveryAnswer(JsonDocument? Document, string? ETag = null, bool NotModified = false);
+
+    private async Task<DiscoveryAnswer> FetchDiscoveryAsync(string path, string? etag, CancellationToken ct)
     {
         using var response = await SendRequestAsync(HttpMethod.Get, path, null,
-            HttpCompletionOption.ResponseContentRead, ct, DiscoveryAccept).ConfigureAwait(false);
+            HttpCompletionOption.ResponseContentRead, ct, DiscoveryAccept, ifNoneMatch: etag).ConfigureAwait(false);
+        if (etag is not null && response.StatusCode == System.Net.HttpStatusCode.NotModified)
+            return new DiscoveryAnswer(null, etag, NotModified: true);
         if (response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.NotAcceptable)
-            return null;
+            return default;
         await EnsureSuccessAsync(response, ct).ConfigureAwait(false);
-        return ClusterJson.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+
+        // As sent: the API server compares the header to its own value, character for character.
+        var tag = response.Headers.NonValidated.TryGetValues("ETag", out var values) ? values.ToString() : null;
+        return new DiscoveryAnswer(
+            ClusterJson.Parse(await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false)),
+            string.IsNullOrEmpty(tag) ? null : tag);
     }
 
     private static bool IsAggregated(JsonElement root) =>
