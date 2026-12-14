@@ -18,8 +18,8 @@ because the app's interface is English only. "What's new" is not translated, so 
 changes one text, not seven. A change to any other translated field here changes the six files in
 the same PR.
 
-**"What's new" was written for 1.2.0** (2026-12-10) and describes the changes since 1.1.0 that a
-Windows user sees; checked on 2026-12-10 against the v1.2.0 release notes, 827 of 1,500
+**"What's new" was written for 1.2.1** (2026-12-14) and describes the changes since 1.2.0 that a
+Windows user sees; checked on 2026-12-14 against the v1.2.1 release notes, 670 of 1,500
 characters. The rest of the listing was written for 0.7.0, with its closing line added on
 2026-10-12 (the pgNimbus cross-mention; both listings carry one), and describes the whole app.
 (0.4.0 was submitted and failed certification on policy 10.5.1, below,
@@ -71,9 +71,9 @@ data-collection answers stay as they are (no data is collected).
 ## What's new in this version
 
 ```text
-1.2: Make a cluster read-only. Right-click its tab, or use the command palette, and every action that would change it is disabled with a tooltip that says why: delete, scale, restart, apply, cordon, drain, Argo CD sync and exec. Logs, events, metrics and the YAML view keep working, and kubeNimbus refuses the request itself, so a stray click cannot change a production cluster. A lock on the tab shows it. The switch is off until you turn it on.
+1.2.1: Clusters far away open much faster. kubeNimbus now asks the cluster for compressed answers, as kubectl does, and sends the first screen's lists together with its first request instead of one round trip after another. On a test cluster with 1,500 pods, 300 ms away, the Applications list was complete in about 5 seconds instead of 36. How much you gain depends on your link and the size of your cluster. A newly installed custom resource type shows up the next time you connect.
 
-Fixed: the list no longer blanks after a laptop sleep or a VPN drop, and Refresh keeps your selected row. A pod pane says when its pod was deleted, and a log range picked after a pod was recreated no longer says "No lines" for good. A drain or a bulk delete keeps its progress strip when you switch lists. Kubeconfig files that use YAML merge keys are read as kubectl reads them.
+Fixed: on a large cluster the Applications list fills in while it loads instead of staying empty until the end. Opening the whole log history of busy pods no longer freezes the window.
 ```
 
 ## Short description

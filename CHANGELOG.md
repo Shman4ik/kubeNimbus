@@ -11,6 +11,10 @@ it as the GitHub Release body, so headings must match tags exactly
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-14
+
+A cluster on the other side of the world opens in seconds rather than half a minute.
+
 ### Changed
 
 - **Distant clusters open much faster.** kubeNimbus now asks the API server for compressed
@@ -27,7 +31,6 @@ it as the GitHub Release body, so headings must match tags exactly
 - **The Applications list fills in as it loads on large clusters.** Where working out the health
   of every application took longer than a fifth of a second, the list could stay empty until the
   last page had arrived.
-
 - **A workload's logs no longer freeze the window while a long history loads.** Opening
   "Everything" on busy pods held the window while every line was counted one at a time. Each
   pod's lines are now counted once per update.
@@ -1520,7 +1523,8 @@ First public release. Everything below is new.
 - Usage history is session-scoped and bounded at 30 minutes by design. Long-range
   metrics history is a non-goal — that's Prometheus's job.
 
-[Unreleased]: https://github.com/Shman4ik/kubeNimbus/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Shman4ik/kubeNimbus/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.2.1
 [1.2.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.0.0
