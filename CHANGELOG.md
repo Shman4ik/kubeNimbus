@@ -11,7 +11,7 @@ it as the GitHub Release body, so headings must match tags exactly
 
 ## [Unreleased]
 
-## [1.3.0] - 2026-12-14
+## [1.2.1] - 2026-12-14
 
 A cluster on the other side of the world opens in seconds rather than half a minute.
 
@@ -1523,8 +1523,8 @@ First public release. Everything below is new.
 - Usage history is session-scoped and bounded at 30 minutes by design. Long-range
   metrics history is a non-goal — that's Prometheus's job.
 
-[Unreleased]: https://github.com/Shman4ik/kubeNimbus/compare/v1.3.0...HEAD
-[1.3.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.3.0
+[Unreleased]: https://github.com/Shman4ik/kubeNimbus/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.2.1
 [1.2.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.0.0

@@ -18,8 +18,8 @@ because the app's interface is English only. "What's new" is not translated, so 
 changes one text, not seven. A change to any other translated field here changes the six files in
 the same PR.
 
-**"What's new" was written for 1.3.0** (2026-12-14) and describes the changes since 1.2.0 that a
-Windows user sees; checked on 2026-12-14 against the v1.3.0 release notes, 668 of 1,500
+**"What's new" was written for 1.2.1** (2026-12-14) and describes the changes since 1.2.0 that a
+Windows user sees; checked on 2026-12-14 against the v1.2.1 release notes, 670 of 1,500
 characters. The rest of the listing was written for 0.7.0, with its closing line added on
 2026-10-12 (the pgNimbus cross-mention; both listings carry one), and describes the whole app.
 (0.4.0 was submitted and failed certification on policy 10.5.1, below,
@@ -71,7 +71,7 @@ data-collection answers stay as they are (no data is collected).
 ## What's new in this version
 
 ```text
-1.3: Clusters far away open much faster. kubeNimbus now asks the cluster for compressed answers, as kubectl does, and sends the first screen's lists together with its first request instead of one round trip after another. On a test cluster with 1,500 pods, 300 ms away, the Applications list was complete in about 5 seconds instead of 36. How much you gain depends on your link and the size of your cluster. A newly installed custom resource type shows up the next time you connect.
+1.2.1: Clusters far away open much faster. kubeNimbus now asks the cluster for compressed answers, as kubectl does, and sends the first screen's lists together with its first request instead of one round trip after another. On a test cluster with 1,500 pods, 300 ms away, the Applications list was complete in about 5 seconds instead of 36. How much you gain depends on your link and the size of your cluster. A newly installed custom resource type shows up the next time you connect.
 
 Fixed: on a large cluster the Applications list fills in while it loads instead of staying empty until the end. Opening the whole log history of busy pods no longer freezes the window.
 ```
