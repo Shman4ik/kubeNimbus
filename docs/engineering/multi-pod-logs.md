@@ -59,7 +59,10 @@ Eight things are load-bearing.
    Both panes' line lists virtualize. Without those, "Everything" on a pod with a long
    history froze the window: a notification per line on a flush that trimmed 196,000 of
    200,000, and 37,000 live controls for a full 4,000-line buffer, which every theme switch
-   restyled. `LogBurstTests` and the stress mode's `logs-*` checks hold it. The request is cancelled and reopened when the range changes, while Follow's
+   restyled. A pod's line count (its chip's tooltip) changes once per flush for the same
+   reason: counted line by line, a 200,000-line burst spent about a second of the UI thread
+   on those notifications alone, 1.1–1.3 s against 0.15–0.18 s in the stress mode (2026-12,
+   Release, JIT). `LogBurstTests` and the stress mode's `logs-*` checks hold it. The request is cancelled and reopened when the range changes, while Follow's
    state stays as it was. The demo control is disabled because its fixed July 2026
    timestamps cannot answer a relative-time query honestly. A finite snapshot that
    completes with no lines can state that the range is empty. An open follow with no
