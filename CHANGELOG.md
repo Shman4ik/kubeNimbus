@@ -11,6 +11,12 @@ it as the GitHub Release body, so headings must match tags exactly
 
 ## [Unreleased]
 
+### Fixed
+
+- **A workload's logs no longer freeze the window while a long history loads.** Opening
+  "Everything" on busy pods held the window while every line was counted one at a time. Each
+  pod's lines are now counted once per update.
+
 ## [1.2.0] - 2026-12-10
 
 A cluster can be made read-only, so a stray click cannot change it. The list no longer blanks

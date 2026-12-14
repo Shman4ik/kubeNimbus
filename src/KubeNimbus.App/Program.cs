@@ -76,9 +76,15 @@ internal static class Program
         var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .WithInterFont()
-            .WithNimbusFonts()
-            .LogToTrace();
+            .WithNimbusFonts();
 #if DEBUG
+        // Avalonia's own warnings, in a Debug build only. A shipped build's trace output goes
+        // nowhere anyone reads, and the sink still formats every entry: on Linux without a GPU
+        // the OpenGL attempt Avalonia gives up on is logged with its exception, and formatting
+        // that first stack trace makes NativeAOT sort the names of every method in the app
+        // (docs/engineering/startup-performance.md).
+        builder = builder.LogToTrace();
+
         // Not on F12, the library's default: inside the exec terminal that key is the
         // shell's, and developer tools see it first (#369). See Hotkeys.DeveloperTools.
         builder = builder.WithDeveloperTools(options => options.Gesture = Hotkeys.DeveloperTools);

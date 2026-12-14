@@ -157,6 +157,16 @@ kubectl and client-go use HTTP/2. kubeNimbus did not, without anyone deciding so
 Exec and port-forward open WebSockets through `ApiServerWebSocketBuilder`, an HTTP/1.1
 upgrade that this change does not touch.
 
+## Avalonia's trace log is in Debug builds only
+
+`Program.BuildAvaloniaApp` calls `LogToTrace` under `#if DEBUG` (2026-12). A shipped build's
+trace output goes nowhere anyone reads, and the sink still formats every entry. On Linux
+without a GPU, Avalonia logs the OpenGL attempt it gave up on with its exception, and
+formatting the first stack trace of the process makes NativeAOT sort the names of every method
+in the app. pgNimbus measured that at 12 ms of the UI thread and 4 MB (its
+`docs/dev/design/startup-2026-12.md`), but no steady gain in the first frame from this change
+alone. It was not measured on kubeNimbus. A machine with a working GPU logs no such entry.
+
 ## What the numbers say next
 
 With HTTP/2 and the order above, at 150 ms the critical path is `/version` (about 3.5 round

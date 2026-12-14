@@ -1111,6 +1111,14 @@ public sealed partial class WorkloadLogsTabViewModel : InspectorTabViewModelBase
             _primeUntil = null;
         }
 
+        // Once per pod, not once per line: the count is in the pod chip's tooltip, so every
+        // change is two notifications the view answers. Counting a burst of 200,000 lines one
+        // at a time held the UI thread for about a second.
+        foreach (var (source, count) in pending.CountBy(line => line.Source))
+        {
+            source.LineCount += count;
+        }
+
         // "Everything" against a pod with a long history delivers far more in one tick than
         // the buffer keeps. Nothing a pod logged before its own last _maxLogLines lines can
         // survive the trim (those lines alone fill the buffer), so it is counted and dropped
@@ -1119,7 +1127,6 @@ public sealed partial class WorkloadLogsTabViewModel : InspectorTabViewModelBase
         var built = new List<LogLineViewModel>(Math.Min(pending.Length, _maxLogLines));
         foreach (var (raw, source) in pending)
         {
-            source.LineCount++;
             if (skipBySource is not null && skipBySource.TryGetValue(source, out var skip) && skip > 0)
             {
                 skipBySource[source] = skip - 1;

@@ -70,6 +70,10 @@ public class LogBurstTests
         var notifications = 0;
         pane.LogLines.CollectionChanged += (_, _) => notifications++;
 
+        // The pod chip's count, bound in its tooltip: one change per flush, not one per line.
+        var countChanges = 0;
+        source.PropertyChanged += (_, e) => countChanges += e.PropertyName == nameof(LogSourceViewModel.LineCount) ? 1 : 0;
+
         const int burst = 200_000;
         for (var i = 1; i <= burst; i++)
         {
@@ -85,6 +89,7 @@ public class LogBurstTests
         await Assert.That(pane.LogLines[^1].Message).IsEqualTo($"line {burst}");
         await Assert.That(pane.TrimNotice!).Contains("Older lines were trimmed");
         await Assert.That(source.LineCount).IsEqualTo(burst + 1);
+        await Assert.That(countChanges).IsEqualTo(1);
         await Assert.That(notifications).IsLessThanOrEqualTo(2);
         // Generous: the quadratic version took minutes here, the linear one milliseconds.
         await Assert.That(clock.Elapsed).IsLessThan(TimeSpan.FromSeconds(5));
