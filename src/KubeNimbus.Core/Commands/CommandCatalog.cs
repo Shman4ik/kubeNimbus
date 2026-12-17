@@ -170,6 +170,19 @@ public static class CommandCatalog
         },
         new()
         {
+            // A name of the user's own for a context, display only: the kubeconfig is never
+            // written (cluster-switcher.md, "Renaming a cluster"). Offered for the cluster in
+            // front; the cluster tab's right-click menu carries it too.
+            Id = CommandId.RenameCluster,
+            Title = "Rename this cluster…",
+            CheatTitle = "Give a cluster a short name of your own",
+            Category = CommandCategory.Clusters,
+            IconKey = "PencilIconGeometry",
+            GestureNote = "Right-click a cluster tab",
+            Surfaces = CommandSurface.Palette | CommandSurface.CheatSheet,
+        },
+        new()
+        {
             // #464: the read-only switch, per kubeconfig context. Offered for the cluster in
             // front, whichever way it is set; the cluster tab's right-click menu carries it too.
             Id = CommandId.MakeReadOnly,

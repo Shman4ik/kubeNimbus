@@ -11,6 +11,21 @@ it as the GitHub Release body, so headings must match tags exactly
 
 ## [Unreleased]
 
+### Added
+
+- **Rename a cluster.** Right-click a cluster tab and choose Rename…, or use "Rename this
+  cluster…" in the command palette, to give a context a short name of your own, such as
+  "payments prod" for `arn:aws:eks:…:cluster/payments-prod`. The name is shown on the tab, in
+  the cluster switcher and wherever kubeNimbus names the cluster; the switcher still finds the
+  context by its own name. Your kubeconfig is not changed, so kubectl and other tools see the
+  context as before.
+
+### Changed
+
+- **Retry is on screen when a connection fails.** Retry and "Open a terminal on this cluster"
+  now sit right under the cause and the advice, above the details, and a long error text
+  scrolls inside its own box instead of pushing the buttons below the bottom of the window.
+
 ## [1.2.1] - 2026-12-14
 
 A cluster on the other side of the world opens in seconds rather than half a minute.

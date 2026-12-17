@@ -288,6 +288,9 @@ var scenarios = new (string Name, Func<Control> Build)[]
     // watch whose credential was refused, with Reconnect beside the warning.
     ("cluster-tab-connection-failed-plugin", () => HostInMainWindow(ClusterTabScenarios.ConnectionFailed("plugin"), height: 900)),
     ("cluster-tab-connection-failed-expired", () => HostInMainWindow(ClusterTabScenarios.ConnectionFailed("expired"))),
+    // 2026-12: a page of plugin output, at the default window height; Retry is still in view
+    // (ConnectionFailureChecks.RetryInView).
+    ("cluster-tab-connection-failed-long", () => HostInMainWindow(ClusterTabScenarios.ConnectionFailed("long"))),
     ("applications-connection-failed",
         () => HostInMainWindow(ClusterTabScenarios.ConnectionFailed("plugin"), height: 900, mode: ShellMode.Applications)),
     ("cluster-tab-credentials-expired", () => HostInMainWindow(ClusterTabScenarios.CredentialsExpired())),
@@ -720,6 +723,7 @@ void Capture(string name, ThemeVariant theme, Func<Control> build, bool again = 
     if (name == "ux-port-forwards-row-menu") RowMenuChecks.PortForwards(window);
     if (name == "ux-helm-row-menu") RowMenuChecks.HelmReleases(window);
     if (name == "cluster-tab-read-only") ReadOnlyChecks.Tab(window);
+    if (name.StartsWith("cluster-tab-connection-failed-", StringComparison.Ordinal)) ConnectionFailureChecks.RetryInView(window);
     if (name == "ux-argo-resources-row-menu") RowMenuChecks.ArgoResources(window);
     if (name == "ux-hotkey-scheme") KeyboardChecks.HotkeyScheme(window);
     if (name == "ux-overlay-focus") UxInteractionChecks.OverlayTakesFocus(window);

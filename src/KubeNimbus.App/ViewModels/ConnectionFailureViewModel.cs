@@ -34,6 +34,7 @@ public sealed partial class ConnectionFailureViewModel : ObservableObject
         Report = report;
         _tab = tab;
         _tab.Terminal.PropertyChanged += OnTerminalPropertyChanged;
+        _tab.PropertyChanged += OnTabPropertyChanged;
     }
 
     public ConnectionFailureReport Report { get; }
@@ -62,7 +63,20 @@ public sealed partial class ConnectionFailureViewModel : ObservableObject
     public bool HasTerminalNotice => _tab.Terminal.Notice is not null;
 
     /// <summary>Stops following the tab; called when the tab drops this failure.</summary>
-    internal void Detach() => _tab.Terminal.PropertyChanged -= OnTerminalPropertyChanged;
+    internal void Detach()
+    {
+        _tab.Terminal.PropertyChanged -= OnTerminalPropertyChanged;
+        _tab.PropertyChanged -= OnTabPropertyChanged;
+    }
+
+    /// <summary>The title names the cluster as the tab does, so a rename while it shows reaches it.</summary>
+    private void OnTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ClusterTabViewModel.Header))
+        {
+            OnPropertyChanged(nameof(Title));
+        }
+    }
 
     private void OnTerminalPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
