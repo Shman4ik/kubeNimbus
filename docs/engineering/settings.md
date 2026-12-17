@@ -19,7 +19,8 @@ There are **two** persisted files and the split is not arbitrary:
   and nothing that changes *which* log lines are read — Previous, the search, the levels —
   is persisted at all; see [log-pane-reading](log-pane-reading.md).
 - **`workspace.json`** (`KubeNimbus.App/WorkspaceStore.cs`) is *session* — what the
-  window looked like: open tabs, pinned and recent contexts, environment overrides, the
+  window looked like: open tabs, pinned and recent contexts, environment overrides, the names the
+  user gave contexts in the app ([cluster-switcher](cluster-switcher.md), "Renaming a cluster"), the
   recent namespaces and sidebar Recent kinds per cluster, and which mode (Applications or Resources) the window was showing.
 
 Each tab snapshot also carries the **kind and namespace** (or namespaces) it was showing, and the

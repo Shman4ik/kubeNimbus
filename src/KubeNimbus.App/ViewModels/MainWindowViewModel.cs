@@ -435,6 +435,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             {
                 tab.Environment = EnvironmentFor(tab.Context);
 
+                // The user's own name for the cluster, at the same seam for the same reason.
+                tab.Alias = AliasFor(tab.Context);
+
                 // The read-only switch (#464), at the same seam for the same reason.
                 tab.IsReadOnly = IsReadOnly(tab.Context);
 
@@ -524,6 +527,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _isSidebarVisible = preferences.IsSidebarVisible;
         _sidebarWidth = preferences.SidebarWidth;
 #pragma warning restore MVVMTK0034
+
+        LoadAliases(settings.ContextAliases);
 
         _environmentOverrides.Clear();
         foreach (var (name, value) in settings.EnvironmentOverrides ?? [])
@@ -648,7 +653,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             yield return new ClusterSwitcherItemViewModel(
                 tab.Context, ClusterSwitcherGroup.Open, EnvironmentFor(tab.Context), tab,
-                IsPinned(tab.Context.Name), ReferenceEquals(tab, SelectedTab));
+                IsPinned(tab.Context.Name), ReferenceEquals(tab, SelectedTab), AliasFor(tab.Context));
             seen.Add(tab.Context.Name);
         }
 
@@ -664,7 +669,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 : ClusterSwitcherGroup.All;
 
             yield return new ClusterSwitcherItemViewModel(
-                context, group, EnvironmentFor(context), openTab: null, IsPinned(context.Name), isCurrent: false);
+                context, group, EnvironmentFor(context), openTab: null, IsPinned(context.Name), isCurrent: false,
+                AliasFor(context));
         }
 
         // Its own group, last and labelled, so nobody reaches for it thinking it is one
@@ -673,7 +679,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             yield return new ClusterSwitcherItemViewModel(
                 ClusterContext.Demo, ClusterSwitcherGroup.Demo, EnvironmentFor(ClusterContext.Demo),
-                openTab: null, isPinned: false, isCurrent: false);
+                openTab: null, isPinned: false, isCurrent: false, AliasFor(ClusterContext.Demo));
         }
     }
 
@@ -1385,6 +1391,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             PinnedContexts = [.. _pinned],
             RecentContexts = [.. _recent],
             EnvironmentOverrides = _environmentOverrides.ToDictionary(kv => kv.Key, kv => kv.Value.ToString()),
+            ContextAliases = new Dictionary<string, string>(_aliases, StringComparer.Ordinal),
             ShellMode = Mode.ToString(),
         });
 
@@ -1471,6 +1478,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 CommandId.OpenTerminal,
                 $"KUBECONFIG and the current context, pointed at {terminalTab.Header}",
                 () => terminalTab.Terminal.OpenInTerminalCommand.Execute(null));
+        }
+
+        // A name of the user's own for the cluster in front, the palette's way to the tab
+        // menu's Rename…. The demo cluster takes one too: it is display only.
+        if (SelectedTab is { } renameTab)
+        {
+            yield return Catalog(
+                CommandId.RenameCluster,
+                renameTab.Alias is null
+                    ? $"Give {renameTab.Context.Name} a short name of your own, shown only in kubeNimbus"
+                    : $"{renameTab.Header} · context {renameTab.Context.Name}",
+                () => BeginRename(renameTab.Context));
         }
 
         // The read-only switch (#464), offered the way it can be flipped for the cluster in front:

@@ -31,6 +31,31 @@
         <TextBlock Text="{Binding Advice}" IsVisible="{Binding HasAdvice}" TextWrapping="Wrap" FontSize="12"
                    Opacity="0.8" />
 
+        <!-- The two things to do, straight under the cause and the advice, above the facts
+             and the exception's text. They used to come last, under the whole of a plugin's
+             or a TLS stack's output, so on an ordinary window Retry was below the fold and
+             nothing on screen said it was there (2026-12, the owner's report): the page
+             read as a log to scroll through rather than a state with a way out. -->
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="accent" Command="{Binding RetryCommand}"
+                  ToolTip.Tip="Read the kubeconfig again, run its credential plugin again, and connect">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource RefreshIconGeometry}" Width="12" Height="12" VerticalAlignment="Center" />
+              <TextBlock Text="Retry" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding OpenTerminalCommand}"
+                  ToolTip.Tip="A terminal with KUBECONFIG pointed at this context — for signing in again (aws sso login, az login…) or running the plugin by hand">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{StaticResource ConsoleIconGeometry}" Width="12" Height="12" VerticalAlignment="Center" />
+              <TextBlock Text="Open a terminal on this cluster" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <TextBlock Text="{Binding TerminalNotice}" IsVisible="{Binding HasTerminalNotice}" TextWrapping="Wrap"
+                   FontSize="12" Opacity="0.7" />
+
         <!-- What the attempt was made with: facts the app always had and never showed. No
              credential is ever one of them (ConnectionReport). -->
         <StackPanel Spacing="4">
@@ -52,30 +77,15 @@
              issue or a search box. -->
         <StackPanel Spacing="4">
           <TextBlock Classes="fieldLabel" Text="What failed" />
+          <!-- Capped, with its own scroll: a plugin's stderr or a chain of inner
+               exceptions runs to dozens of lines, and uncapped it pushed everything after
+               it, and the page's own end, out of sight. -->
           <Border Classes="evidence" HorizontalAlignment="Stretch">
-            <SelectableTextBlock Text="{Binding Detail}" TextWrapping="Wrap" />
+            <ScrollViewer MaxHeight="180" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <SelectableTextBlock Text="{Binding Detail}" TextWrapping="Wrap" />
+            </ScrollViewer>
           </Border>
         </StackPanel>
-
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Classes="accent" Command="{Binding RetryCommand}"
-                  ToolTip.Tip="Read the kubeconfig again, run its credential plugin again, and connect">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource RefreshIconGeometry}" Width="12" Height="12" VerticalAlignment="Center" />
-              <TextBlock Text="Retry" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-          <Button Command="{Binding OpenTerminalCommand}"
-                  ToolTip.Tip="A terminal with KUBECONFIG pointed at this context — for signing in again (aws sso login, az login…) or running the plugin by hand">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <PathIcon Data="{StaticResource ConsoleIconGeometry}" Width="12" Height="12" VerticalAlignment="Center" />
-              <TextBlock Text="Open a terminal on this cluster" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
-
-        <TextBlock Text="{Binding TerminalNotice}" IsVisible="{Binding HasTerminalNotice}" TextWrapping="Wrap"
-                   FontSize="12" Opacity="0.7" />
       </StackPanel>
     </Border>
   </ScrollViewer>

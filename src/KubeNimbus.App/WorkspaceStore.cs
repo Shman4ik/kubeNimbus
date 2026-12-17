@@ -98,7 +98,15 @@ public sealed record WorkspaceSettings(
     /// the reader was browsing, not anything read from the cluster, so it is session state
     /// on the same test as the open tabs (ENG-5).
     /// </summary>
-    Dictionary<string, List<string>>? RecentKinds = null);
+    Dictionary<string, List<string>>? RecentKinds = null,
+    /// <summary>
+    /// Context name → the name the user gave it in the app ("payments prod" for
+    /// <c>arn:aws:eks:…:cluster/payments-prod</c>). Display only: the kubeconfig is never
+    /// written, every key, pin, recent and override stays on the context name, and kubectl
+    /// keeps seeing the context as it is. Beside <see cref="EnvironmentOverrides"/>, the
+    /// other correction made from a cluster tab's right-click menu.
+    /// </summary>
+    Dictionary<string, string>? ContextAliases = null);
 
 [JsonSerializable(typeof(WorkspaceSettings))]
 internal sealed partial class WorkspaceJsonContext : JsonSerializerContext;
@@ -161,6 +169,7 @@ public static class WorkspaceStore
         GridLayouts = settings.GridLayouts ?? [],
         RecentNamespaces = settings.RecentNamespaces ?? [],
         RecentKinds = settings.RecentKinds ?? [],
+        ContextAliases = settings.ContextAliases ?? [],
     };
 
     public static void Save(WorkspaceSettings settings)

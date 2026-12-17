@@ -114,6 +114,39 @@ always confirms a delete, every armed action strip names its cluster and says
 fleet list each row is judged by its own cluster's environment, which travels on
 `FleetMember.Environment`.
 
+## Renaming a cluster (2026-12)
+
+Managed clusters hand out context names nobody would choose — `arn:aws:eks:eu-west-1:…:cluster/payments-prod`,
+`gke_acme-platform_europe-west1_payments` — and the tab strip cuts them at 170px, where the part that
+tells two of them apart is the part that goes. The owner asked to call them "dev", "prod" and the
+project's name instead. A cluster tab's right-click menu has **Rename…** first, and the palette has
+"Rename this cluster…" for the tab in front; both open an `OverlayPanel` (UI rule 16b) with one box,
+the context's own name as its placeholder, Enter to save, and "Use the context name" while a name is
+set. `MainWindowViewModel.Rename.cs` holds it all.
+
+- **The kubeconfig is never written.** Renaming the context in the file is `kubectl config
+  rename-context`: it changes what kubectl, scripts and every other tool call it, in a file that is
+  the user's single source of truth (hard rule 4). The name lives in `WorkspaceSettings.ContextAliases`,
+  keyed by context name beside `EnvironmentOverrides`, and changes only what this app prints. The panel
+  says so under the box, because it is the first thing anyone renaming a context wonders.
+- **Everything that identifies a context stays on its name**: pins, recents, the environment
+  override, the read-only switch, the saved tabs, the namespace and kind history. A rename loses none of them, and taking it away gives back exactly what was
+  there (`RenameClusterTests.A_rename_moves_no_pin_override_or_saved_tab_off_the_context_name`).
+- **`ClusterTabViewModel.Header` is the name the app prints**: the alias when there is one, the
+  context's name otherwise. Everything that names the cluster already went through it — the tab, the
+  status line, the failure page's title, the palette's subtitles, the port-forward notices, the fleet
+  members' names — and `ContextNameFor` (the name a confirm strip and the YAML editor show) now does
+  too. The tab's tooltip (`HeaderTip`) gives the context's real name under the alias, since it is no
+  longer on screen anywhere else.
+- **The environment is still guessed from the context's own name**, not from the alias. An alias is
+  free text; "payments" says nothing about production, and the guess must not get quieter because
+  somebody chose a friendlier name. A wrong colour is corrected from the same menu.
+- **The switcher shows the alias as the row's title and the context's name first in its subtitle**,
+  and matches both on the same terms (`ClusterSwitcherItemViewModel.Score`): a rename must not make
+  the name in every kubectl command unfindable.
+- **A name is one line, trimmed, at most 64 characters**; blank, or the context's own name, is no
+  rename at all (`NormalizeAlias`, applied to a hand-edited `workspace.json` on read as well).
+
 **The switcher button is a `+` after the last tab, not a chip before the first.** The chip
 named the selected cluster, which its own tab — highlighted, two inches to the right — named
 as well, so the bar printed the cluster in front twice and the chip read as one more tab.
