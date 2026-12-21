@@ -23,7 +23,7 @@
          configure, and ClusterJsonTests.The_recursive_readers_survive_the_whole_depth_limit
          round-trips YAML at ClusterJson.MaxDepth. Raise it once the limit is configurable
          or the app's depth contract is settled. -->
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup>
