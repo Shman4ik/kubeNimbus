@@ -1240,7 +1240,9 @@ public sealed partial class YamlEditorTabViewModel : InspectorTabViewModelBase
     /// <summary>
     /// True, with the reason on the status line, when the text holds more than one document.
     /// A new document runs the same check inside <see cref="NewManifest.Read"/>. Text that does
-    /// not parse is left to the apply, which reports the parser's own message.
+    /// not parse is left to the apply, which reports the parser's own message. Text nested past
+    /// <see cref="YamlJson.MaxYamlDepth"/> is refused here too, because the preview would blame
+    /// the server for a limit that is ours.
     /// </summary>
     private bool RefusesMultipleDocuments()
     {
@@ -1248,6 +1250,11 @@ public sealed partial class YamlEditorTabViewModel : InspectorTabViewModelBase
         try
         {
             count = YamlJson.CountDocuments(YamlText);
+        }
+        catch (YamlTooDeepException ex)
+        {
+            StatusMessage = $"Nothing was applied: {ex.Message}";
+            return true;
         }
         catch (Exception ex) when (ex is YamlDotNet.Core.YamlException or FormatException or InvalidOperationException)
         {

@@ -53,12 +53,16 @@ public class ClusterJsonTests
     [Test]
     public async Task The_recursive_readers_survive_the_whole_depth_limit()
     {
-        // ClusterJson.MaxDepth less the four levels the Application itself takes.
+        // ClusterJson.MaxDepth less the four levels the Application itself takes. An object this
+        // deep is shown and diffed, but its text is past what YamlDotNet reads back.
         using var document = ClusterJson.Parse(App("limit", ClusterJson.MaxDepth - 5));
+        using var other = ClusterJson.Parse(
+            App("limit", ClusterJson.MaxDepth - 5).Replace("\"a\":1", "\"a\":2", StringComparison.Ordinal));
         var yaml = YamlJson.ToYamlString(document.RootElement);
-        var back = YamlJson.ParseYamlToJson(yaml);
 
-        await Assert.That(back!.ToJsonString()).IsEqualTo(document.RootElement.GetRawText());
+        await Assert.That(yaml).Contains("a: 1");
+        await Assert.That(ResourceDiff.Between(document.RootElement, other.RootElement).Changes.Count).IsEqualTo(1);
+        await Assert.That(() => YamlJson.ParseYamlToJson(yaml)).Throws<YamlTooDeepException>();
         await Assert.That(() => ClusterJson.Parse(App("past", ClusterJson.MaxDepth + 1))).Throws<JsonException>();
     }
 

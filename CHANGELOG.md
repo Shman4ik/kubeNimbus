@@ -11,6 +11,16 @@ it as the GitHub Release body, so headings must match tags exactly
 
 ## [Unreleased]
 
+### Security
+
+- YamlDotNet is 18.1.2, which fixes a crash on specially crafted YAML
+  ([GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h)).
+
+### Changed
+
+- The YAML editor no longer applies text nested more than 99 levels deep, and names the line
+  where it goes too deep. Such an object still opens, and `kubectl apply` still sends it.
+
 ## [1.2.1] - 2026-12-14
 
 A cluster on the other side of the world opens in seconds rather than half a minute.

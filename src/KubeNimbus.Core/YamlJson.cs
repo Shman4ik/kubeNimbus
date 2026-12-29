@@ -15,11 +15,71 @@ namespace KubeNimbus.Core;
 /// </summary>
 public static class YamlJson
 {
+    /// <summary>
+    /// How many mappings and sequences may sit inside one another in YAML text the app reads.
+    /// The number is YamlDotNet's, fixed since 18.1.1 and not configurable; it is written here
+    /// so the refusal can name it (it counts 100 nodes, the innermost value included, so an empty
+    /// collection one level further still reads). Cluster JSON is read, and rendered as YAML, down to
+    /// <see cref="ClusterJson.MaxDepth"/>, so an object between the two opens but cannot be applied.
+    /// </summary>
+    public const int MaxYamlDepth = 99;
+
+    /// <summary>
+    /// Loads YAML text as a node tree: the one place that calls <see cref="YamlStream.Load(TextReader)"/>.
+    /// Throws <see cref="YamlTooDeepException"/> for text past <see cref="MaxYamlDepth"/>, where the
+    /// library throws an <see cref="InvalidOperationException"/> that names neither limit nor line.
+    /// </summary>
+    internal static YamlStream LoadStream(string yaml)
+    {
+        var stream = new YamlStream();
+        try
+        {
+            stream.Load(new StringReader(yaml));
+        }
+        catch (InvalidOperationException ex) when (FirstTooDeep(yaml) is { } at)
+        {
+            throw new YamlTooDeepException(at, ex);
+        }
+
+        return stream;
+    }
+
+    /// <summary>Where the text first nests past <see cref="MaxYamlDepth"/>, or null when it never does.</summary>
+    private static Mark? FirstTooDeep(string yaml)
+    {
+        try
+        {
+            var parser = new Parser(new StringReader(yaml));
+            var depth = 0;
+            while (parser.MoveNext())
+            {
+                switch (parser.Current)
+                {
+                    case YamlDotNet.Core.Events.MappingStart or YamlDotNet.Core.Events.SequenceStart:
+                        if (++depth > MaxYamlDepth)
+                        {
+                            return parser.Current.Start;
+                        }
+
+                        break;
+                    case YamlDotNet.Core.Events.MappingEnd or YamlDotNet.Core.Events.SequenceEnd:
+                        depth--;
+                        break;
+                }
+            }
+        }
+        catch (YamlException)
+        {
+            // Not YAML past this point, and not too deep before it: the caller keeps its own error.
+        }
+
+        return null;
+    }
+
     /// <summary>Parses YAML text (one document) into a JSON node tree, or null for an empty document.</summary>
     public static JsonNode? ParseYamlToJson(string yaml)
     {
-        var stream = new YamlStream();
-        stream.Load(new StringReader(yaml));
+        var stream = LoadStream(yaml);
         if (stream.Documents.Count == 0)
         {
             return null;
@@ -35,8 +95,7 @@ public static class YamlJson
     /// </summary>
     public static int CountDocuments(string yaml)
     {
-        var stream = new YamlStream();
-        stream.Load(new StringReader(yaml));
+        var stream = LoadStream(yaml);
         return stream.Documents.Count(d => d.RootNode is not YamlScalarNode { Value: null or "" });
     }
 
@@ -370,3 +429,14 @@ public static class YamlJson
         return seq;
     }
 }
+
+/// <summary>
+/// YAML text nested past <see cref="YamlJson.MaxYamlDepth"/>. The text may be valid YAML, so a
+/// caller must not report it as a syntax error, or as something the server refused.
+/// </summary>
+public sealed class YamlTooDeepException(Mark at, Exception inner) : YamlException(
+    at,
+    at,
+    $"line {at.Line} is nested more than {YamlJson.MaxYamlDepth} levels deep, which is as deep as kubeNimbus reads YAML. "
+        + "kubectl apply can still send it.",
+    inner);
