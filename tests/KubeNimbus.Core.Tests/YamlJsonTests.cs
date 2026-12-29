@@ -25,6 +25,37 @@ public class YamlJsonTests
         return YamlJson.ParseYamlToJson(yaml) ?? throw new InvalidOperationException($"Empty YAML document:\n{yaml}");
     }
 
+    private static string Nested(int depth, bool sequences) => sequences
+        ? new string('[', depth) + "1" + new string(']', depth)
+        : string.Concat(Enumerable.Range(0, depth).Select(i => new string(' ', i) + (i == depth - 1 ? "a: 1\n" : "a:\n")));
+
+    /// <summary>
+    /// The limit is YamlDotNet's own and cannot be configured, so this is what notices when a
+    /// bump moves it and <see cref="YamlJson.MaxYamlDepth"/> names the wrong number.
+    /// </summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Yaml_is_read_down_to_the_limit_and_refused_by_line_past_it(bool sequences)
+    {
+        await Assert.That(YamlJson.ParseYamlToJson(Nested(YamlJson.MaxYamlDepth, sequences))).IsNotNull();
+
+        var tooDeep = Nested(YamlJson.MaxYamlDepth + 1, sequences);
+        var refused = await Assert.That(() => YamlJson.ParseYamlToJson(tooDeep)).Throws<YamlTooDeepException>();
+        await Assert.That(refused!.Message).Contains(sequences ? "line 1 is nested more than 99" : "line 100 is nested more than 99");
+        await Assert.That(() => YamlJson.CountDocuments(tooDeep)).Throws<YamlTooDeepException>();
+    }
+
+    [Test]
+    public async Task A_new_manifest_nested_too_deep_is_not_called_invalid_yaml()
+    {
+        var identity = NewManifest.Read(Nested(YamlJson.MaxYamlDepth + 1, sequences: false), out var problem);
+
+        await Assert.That(identity).IsNull();
+        await Assert.That(problem!).StartsWith("Nothing was applied: line 100 is nested");
+        await Assert.That(problem!).DoesNotContain("valid YAML");
+    }
+
     [Test]
     [Arguments("1")]          // the annotation every Deployment carries
     [Arguments("false")]

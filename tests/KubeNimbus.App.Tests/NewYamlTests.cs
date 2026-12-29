@@ -224,6 +224,30 @@ public class NewYamlTests
         await Assert.That(editor.PendingPreview).IsNull();
     }
 
+    /// <summary>
+    /// Text nested past what YamlDotNet reads is our limit, so it is refused before anything is
+    /// sent and never reported as the server refusing the dry run.
+    /// </summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task An_opened_object_nested_too_deep_is_refused_as_our_limit(bool previewApplies)
+    {
+        App.Update(s => s with { PreviewApplies = previewApplies });
+        using var server = new StubApiServer();
+        var editor = new YamlEditorTabViewModel(server.Connect(), TestObjects.ConfigMapDescriptor, "team-a", "settings", ConfigMapYaml)
+        {
+            YamlText = ConfigMapYaml + "\ndeep: " + new string('[', YamlJson.MaxYamlDepth) + "1" + new string(']', YamlJson.MaxYamlDepth) + "\n",
+        };
+
+        await editor.ApplyCommand.ExecuteAsync(null);
+
+        await Assert.That(server.Requests.Count).IsEqualTo(0);
+        await Assert.That(editor.StatusMessage!).StartsWith("Nothing was applied: line ");
+        await Assert.That(editor.StatusMessage!).DoesNotContain("server refused");
+        await Assert.That(editor.PendingPreview).IsNull();
+    }
+
     [Test]
     public async Task There_is_no_new_document_without_an_api_server()
     {
