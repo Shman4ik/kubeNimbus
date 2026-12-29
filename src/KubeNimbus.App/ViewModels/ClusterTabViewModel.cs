@@ -47,7 +47,25 @@ public sealed partial class ClusterTabViewModel : ObservableObject, IAsyncDispos
     /// </summary>
     public TerminalNoticeViewModel Terminal { get; }
 
-    public string Header => Context.Name;
+    /// <summary>
+    /// The name the user gave this context in the app, or null for none. Stamped by the shell,
+    /// which owns <c>WorkspaceSettings.ContextAliases</c>, when the tab enters the strip and
+    /// whenever it is renamed. Display only: every key, pin, override and the kubeconfig itself
+    /// stay on <see cref="ClusterContext.Name"/> (cluster-switcher.md, "Renaming a cluster").
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Header))]
+    [NotifyPropertyChangedFor(nameof(HeaderTip))]
+    private string? _alias;
+
+    /// <summary>The cluster's name wherever the app prints one: the user's own, else the context's.</summary>
+    public string Header => Alias ?? Context.Name;
+
+    /// <summary>
+    /// The tab's tooltip. With a name of its own the context's real name is not on screen
+    /// anywhere, and it is the one kubectl and the kubeconfig know it by, so the tip says it.
+    /// </summary>
+    public string HeaderTip => Alias is null ? Context.Name : $"{Alias}\nContext: {Context.Name}";
 
     /// <summary>
     /// True for the built-in demo cluster: a normal tab over a dataset that ships with
@@ -995,7 +1013,7 @@ public sealed partial class ClusterTabViewModel : ObservableObject, IAsyncDispos
         IsConnecting = true;
         ConnectionWarning = null;
         ConnectionFailure = null;
-        Status = $"Connecting to {Context.Name}…";
+        Status = $"Connecting to {Header}…";
         ClusterClient? created = null;
         try
         {
@@ -1220,7 +1238,7 @@ public sealed partial class ClusterTabViewModel : ObservableObject, IAsyncDispos
 
         IsConnecting = true;
         ConnectionWarning = null;
-        Status = $"Re-reading the kubeconfig for {Context.Name}…";
+        Status = $"Re-reading the kubeconfig for {Header}…";
         try
         {
             await client.RefreshCredentialsAsync(force: true);
@@ -1594,10 +1612,10 @@ public sealed partial class ClusterTabViewModel : ObservableObject, IAsyncDispos
 
     /// <summary>
     /// The name a confirm uses for the cluster a row came from: the fleet member's name in an
-    /// aggregated list (which is that tab's context name), this tab's context otherwise — the
-    /// name the cluster switcher and the tab strip show.
+    /// aggregated list (which is that tab's <see cref="Header"/>), this tab's own otherwise — the
+    /// name the cluster switcher and the tab strip show, the user's own when they gave one.
     /// </summary>
-    internal string ContextNameFor(string clusterName) => clusterName.Length > 0 ? clusterName : Context.Name;
+    internal string ContextNameFor(string clusterName) => clusterName.Length > 0 ? clusterName : Header;
 
     /// <summary>
     /// The environment of the cluster a row came from. In an aggregated list that is the

@@ -109,6 +109,24 @@ public partial class MainWindow : Window
                     }
                 };
 
+                // The rename panel puts the keyboard in its box with the name selected, so a
+                // rename is "type, Enter". After the panel's own focus (OverlayPanel takes it
+                // for itself on open, at Input priority) and after a context menu that closed
+                // has handed focus back to the window.
+                vm.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(MainWindowViewModel.IsRenameOpen) && vm.IsRenameOpen)
+                    {
+                        Dispatcher.UIThread.Post(
+                            () =>
+                            {
+                                RenameBox.Focus(NavigationMethod.Tab);
+                                RenameBox.SelectAll();
+                            },
+                            DispatcherPriority.Background);
+                    }
+                };
+
                 // The palette gives focus back the same way when it closes (#236): it hid the
                 // search box that held the focus, so Esc left the keyboard on nothing at all.
                 vm.Palette.PropertyChanged += (_, args) =>
@@ -411,6 +429,25 @@ public partial class MainWindow : Window
         vm.SetEnvironment(
             tab.Context,
             Enum.TryParse<KubeNimbus.Core.ClusterEnvironment>(tag, out var environment) ? environment : null);
+    }
+
+    /// <summary>Cluster tab context menu → Rename…: the panel, on this tab's context.</summary>
+    private void OnRenameTabClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: ClusterTabViewModel tab } && Vm is { } vm)
+        {
+            vm.BeginRename(tab.Context);
+        }
+    }
+
+    /// <summary>Enter in the rename box saves; Esc is the panel's own (it closes, nothing saved).</summary>
+    private void OnRenameBoxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && Vm is { } vm && vm.SaveRenameCommand.CanExecute(null))
+        {
+            vm.SaveRenameCommand.Execute(null);
+            e.Handled = true;
+        }
     }
 
     private void OnToggleReadOnlyClick(object? sender, RoutedEventArgs e)

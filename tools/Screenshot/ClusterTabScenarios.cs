@@ -1675,7 +1675,7 @@ internal static class ClusterTabScenarios
         var context = new ClusterContext("prod-eks-eu", "arn:aws:eks:eu-west-1:1234:cluster/prod", null, "prod-sso", "fixture");
         var tab = new ClusterTabViewModel(context);
         var server = "https://4F2A9C.gr7.eu-west-1.eks.amazonaws.com";
-        IReadOnlyList<ConnectionFact> facts = kind == "plugin"
+        IReadOnlyList<ConnectionFact> facts = kind is "plugin" or "long"
             ?
             [
                 new("Kubeconfig", "/Users/reviewer/.kube/config"),
@@ -1696,7 +1696,7 @@ internal static class ClusterTabScenarios
                 new("Signs in with", "credential plugin aws (runs /opt/homebrew/bin/aws)"),
             ];
 
-        var report = kind == "plugin"
+        var report = kind is "plugin" or "long"
             ? new ConnectionFailureReport(
                 ConnectionReport.RunningPlugin,
                 "The kubeconfig's credential plugin could not be started.",
@@ -1709,6 +1709,18 @@ internal static class ClusterTabScenarios
                 "Unauthorized (401 Unauthorized)",
                 "They have most likely expired. Sign in again the way you normally do — aws sso login, az login, gcloud auth login — then Retry. kubeNimbus re-reads the kubeconfig on every attempt and keeps no copy of any credential.",
                 facts);
+
+        // A plugin that printed a page of output, the case the owner reported (2026-12): the
+        // exception's text runs far past the window, and Retry still has to be on screen
+        // without scrolling (ConnectionFailureChecks.RetryInView).
+        if (kind == "long")
+        {
+            report = report with
+            {
+                Detail = report.Detail + "\n" + string.Join('\n', Enumerable.Range(0, 60).Select(i =>
+                    $"   at KubeNimbus.Core.ExecCredential.Frame{i:00}(ExecCredentialRequest request, CancellationToken cancellationToken)")),
+            };
+        }
 
         tab.ConnectionFailure = new ConnectionFailureViewModel(report, tab);
         tab.Status = $"Connection failed ({report.StepPhrase}).";

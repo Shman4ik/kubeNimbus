@@ -35,9 +35,11 @@ public sealed partial class ClusterSwitcherItemViewModel : ObservableObject
         ClusterEnvironment environment,
         ClusterTabViewModel? openTab,
         bool isPinned,
-        bool isCurrent)
+        bool isCurrent,
+        string? alias = null)
     {
         Context = context;
+        Alias = alias;
         Group = group;
         Environment = environment;
         OpenTab = openTab;
@@ -62,7 +64,11 @@ public sealed partial class ClusterSwitcherItemViewModel : ObservableObject
     [ObservableProperty]
     private bool _isPinned;
 
-    public string Name => Context.Name;
+    /// <summary>The user's own name for the context, or null (cluster-switcher.md, "Renaming a cluster").</summary>
+    public string? Alias { get; }
+
+    /// <summary>The row's title: the user's own name when there is one, the context's otherwise.</summary>
+    public string Name => Alias ?? Context.Name;
 
     /// <summary>
     /// Section title, set only on the first row of each group so the whole list can
@@ -98,6 +104,13 @@ public sealed partial class ClusterSwitcherItemViewModel : ObservableObject
                 parts.Add("open");
             }
 
+            // A renamed row's title is no longer the context's name, and that name is the one
+            // kubectl knows it by, so it leads the line.
+            if (Alias is not null)
+            {
+                parts.Add(Context.Name);
+            }
+
             if (!string.IsNullOrWhiteSpace(Context.ClusterName) && Context.ClusterName != Context.Name)
             {
                 parts.Add(Context.ClusterName);
@@ -127,23 +140,17 @@ public sealed partial class ClusterSwitcherItemViewModel : ObservableObject
             return 0;
         }
 
-        var name = Name;
-
-        // A contiguous hit beats a scattered subsequence, and a prefix beats both.
-        var index = name.IndexOf(query, StringComparison.OrdinalIgnoreCase);
-        if (index == 0)
+        // The title first, then, for a renamed row, the context's own name on the same terms:
+        // a rename must not make the name in every kubectl command unfindable.
+        var score = ScoreName(Name, query);
+        if (Alias is not null)
         {
-            return 1000;
+            score = Math.Max(score, ScoreName(Context.Name, query));
         }
 
-        if (index > 0)
+        if (score >= 0)
         {
-            return 800 - index;
-        }
-
-        if (Subsequence(name, query))
-        {
-            return 500;
+            return score;
         }
 
         // Last resort: the cluster name and kubeconfig file, so a context whose own
@@ -155,6 +162,23 @@ public sealed partial class ClusterSwitcherItemViewModel : ObservableObject
         }
 
         return -1;
+    }
+
+    /// <summary>A contiguous hit beats a scattered subsequence, and a prefix beats both; -1 for none.</summary>
+    private static int ScoreName(string name, string query)
+    {
+        var index = name.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+        if (index == 0)
+        {
+            return 1000;
+        }
+
+        if (index > 0)
+        {
+            return 800 - index;
+        }
+
+        return Subsequence(name, query) ? 500 : -1;
     }
 
     private static bool Subsequence(string text, string query)

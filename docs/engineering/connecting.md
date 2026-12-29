@@ -409,6 +409,14 @@ place of its "Not connected").
   this cluster", for running `aws sso login` against the right kubeconfig. The terminal's
   own notice is mirrored into the view, because the Applications page does not show the
   Resources list's notice bar.
+- **The actions come before the evidence, and the evidence is capped** (2026-12). Retry and the
+  terminal sit straight under the cause and the advice; the facts and the exception's text follow,
+  and the text scrolls inside its own box at 180px. They used to come last, under the whole of a
+  plugin's output, so on an ordinary window Retry was below the fold and the page read as a log
+  rather than a state with a way out (the owner's report). The harness scenario
+  `cluster-tab-connection-failed-long` (60 more lines of exception text at the default height)
+  and every `cluster-tab-connection-failed-*` scenario run `ConnectionFailureChecks.RetryInView`,
+  which fails when Retry ends below the view's own viewport.
 
 ## Reconnect, and a 401 is expiry (FEAT-53)
 
