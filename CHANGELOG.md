@@ -20,6 +20,7 @@ it as the GitHub Release body, so headings must match tags exactly
 
 - The YAML editor no longer applies text nested more than 99 levels deep, and names the line
   where it goes too deep. Such an object still opens, and `kubectl apply` still sends it.
+- Avalonia 12.2.2 and SvcSystems.UI.Terminal 2.3.8.
 
 ## [1.2.1] - 2026-12-14
 
