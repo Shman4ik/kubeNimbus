@@ -46,6 +46,11 @@ public static class NewManifest
 
             node = YamlJson.ParseYamlToJson(yaml);
         }
+        catch (YamlTooDeepException ex)
+        {
+            problem = $"Nothing was applied: {ex.Message}";
+            return null;
+        }
         catch (Exception ex) when (ex is YamlDotNet.Core.YamlException or FormatException or InvalidOperationException)
         {
             problem = $"Nothing was applied: this isn't valid YAML — {FirstLine(ex.Message)}";

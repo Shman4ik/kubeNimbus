@@ -109,6 +109,40 @@ public class RenameClusterTests
         await Assert.That(tab.Header).IsEqualTo(Arn.Name);
     }
 
+    /// <summary>
+    /// A fleet row finds its cluster by the member's name, which is the tab's Header. Rows left
+    /// under the old name would act on nothing, or on another cluster that was given that name.
+    /// </summary>
+    [Test]
+    public async Task A_rename_reads_an_open_fleet_list_again_under_the_new_name()
+    {
+        using var first = new StubApiServer();
+        using var second = new StubApiServer();
+        var shell = new MainWindowViewModel();
+        var tab = new ClusterTabViewModel(Arn) { Client = first.Connect() };
+        var other = new ClusterTabViewModel(TestObjects.Context) { Client = second.Connect() };
+        shell.Tabs.Add(tab);
+        shell.Tabs.Add(other);
+        other.FleetMembersProvider = () => [new(tab.Header, tab.Client!), new(other.Header, other.Client!)];
+
+        var applications = new ResourceDescriptor(
+            "argoproj.io", "v1alpha1", "Application", "applications", "application", true, [], []);
+        var section = new SidebarSectionViewModel(SidebarGrouping.ArgoSection);
+        section.Kinds.Add(new SidebarKindViewModel(applications, "argo"));
+        other.SidebarSections.Add(section);
+        other.IsFleetView = true;
+        other.IsArgoView = true;
+        using var document = System.Text.Json.JsonDocument.Parse(
+            """{"metadata":{"name":"checkout","namespace":"argocd"},"spec":{},"status":{}}""");
+        var application = ArgoCd.ReadApplication(DynamicResource.FromListItem(document.RootElement.Clone(), applications));
+        other.ArgoApplications.Add(new ArgoApplicationRowViewModel(application, applications, tab.Header));
+
+        shell.SetAlias(Arn, "payments prod");
+
+        await Assert.That(other.ArgoApplications).IsEmpty();
+        await Assert.That(other.IsArgoLoading).IsTrue();
+    }
+
     [Test]
     public async Task The_switcher_shows_the_name_and_still_finds_the_context_by_its_own()
     {

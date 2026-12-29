@@ -138,6 +138,9 @@ set. `MainWindowViewModel.Rename.cs` holds it all.
   members' names — and `ContextNameFor` (the name a confirm strip and the YAML editor show) now does
   too. The tab's tooltip (`HeaderTip`) gives the context's real name under the alias, since it is no
   longer on screen anywhere else.
+- **A rename re-reads an open fleet list.** Fleet rows find their cluster by the member's name, which is
+  `Header`, so rows left under the old name would act on nothing, or on another cluster that was then
+  given that name (`RenameClusterTests.A_rename_reads_an_open_fleet_list_again_under_the_new_name`).
 - **The environment is still guessed from the context's own name**, not from the alias. An alias is
   free text; "payments" says nothing about production, and the guess must not get quieter because
   somebody chose a friendlier name. A wrong colour is corrected from the same menu.

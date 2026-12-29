@@ -4,19 +4,30 @@ name: Harness determinism
 # #360). The interaction scenarios (ux-*) are the ones that broke that, so this renders each of
 # them twice in one run with `--twice` and fails on any byte difference.
 #
-# Nightly on main rather than on every PR: the second render is a full rebuild of each
+# After a merge to main rather than on every PR: the second render is a full rebuild of each
 # scenario and measured about a minute per XAML smoke shard, against a PR's ~3.5 min of CI
 # (the owner's call on PR #381). A PR still renders every scenario once, with the fixes that
 # made the renders stable (a whole-window repaint before each capture, no caret blink, no
-# transitions). The trade, stated: a scenario that turns nondeterministic is reported the
-# night after its PR merges, not on the PR.
+# transitions). The trade, stated: a scenario that turns nondeterministic is reported
+# minutes after its PR merges, not on the PR.
 #
-# Not a required check, and it never runs on a PR or a push.
+# There is no schedule. It ran nightly until 2026-12-29, when merges had slowed to a few a
+# month: a night with nothing merged renders the commit the night before already rendered, and
+# one broken dependency mailed the owner a failure every day. The paths are what can change a
+# render, so a docs-only merge runs nothing.
+#
+# Not a required check, and it never runs on a PR.
 on:
-  schedule:
-    # 03:43 UTC daily. Off the hour on purpose: scheduled workflows queue behind everyone
-    # else's on the hour.
-    - cron: '43 3 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'shared/nimbusUi/**'
+      - 'tools/Screenshot/**'
+      - 'Directory.Build.props'
+      - 'global.json'
+      - 'nuget.config'
+      - '.github/workflows/determinism.yml'
   workflow_dispatch:
 
 permissions:

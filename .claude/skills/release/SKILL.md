@@ -42,7 +42,7 @@ unconditionally. So:
    share a group with this repo's default-branch runs and — with
    `cancel-in-progress` — let an outside PR cancel them.
 
-4. **CodeQL runs on a weekly schedule only, never a pull request and never a
+4. **CodeQL runs on a monthly schedule only, never a pull request and never a
    push** (`.github/workflows/codeql.yml`). GitHub's "default setup" runs it on
    every PR, which put three more checks — the slowest of them a full C#
    build — in front of every merge, on a repository whose PRs are small and
@@ -51,10 +51,11 @@ unconditionally. So:
    both `CI` and `CodeQL`, and a release tag on top of that made three workflow
    runs show up for one release cycle — visibly more than pgNimbus's two (`CI`
    on the merge, `Release` on the tag), which carries no CodeQL at all.
-   Scheduled-only keeps the weekly sweep (new queries against unchanged code)
+   Scheduled-only keeps a regular sweep (new queries against unchanged code)
    without adding a run to either path a human is watching. The trade is stated
    in the workflow: a vulnerability introduced by a merge is reported up to a
-   week later rather than the same day, while dependency risk — the likelier
+   month later rather than the same day (weekly until 2026-12-29; dispatch it by
+   hand before a release), while dependency risk — the likelier
    source — is still gated *on* the PR by `NuGetAudit`, which fails the
    ordinary build. The build mode for C# is **manual** rather than autobuild:
    autobuild guesses a build command, and its guess for a `.slnx` on a preview
@@ -81,7 +82,9 @@ unconditionally. So:
    Caches are scoped to the ref that saved them, so a PR's saved cache is
    invisible to the next PR. `warm-cache.yml` is therefore the **only writer**:
    on `main`, when a `*.csproj`, `Directory.Build.props` or `global.json`
-   changes, weekly (GitHub evicts a cache unread for 7 days), and by hand. It
+   changes, and by hand. It has had no weekly run since 2026-12-29, so after 7
+   idle days GitHub evicts the cache and a PR restores from nuget.org, a minute
+   or two slower. It
    saves `nuget-<os>-<arch>-<hash>` (the solution restore) and
    `nuget-aot-<os>-<arch>-<hash>` per release RID (the app restored with `-r
    <rid> -p:PublishAot=true`, which adds the ILCompiler and runtime packs).

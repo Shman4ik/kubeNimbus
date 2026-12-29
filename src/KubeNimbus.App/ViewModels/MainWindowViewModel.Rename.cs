@@ -91,6 +91,11 @@ public sealed partial class MainWindowViewModel
             tab.Alias = name;
         }
 
+        // A fleet row finds its own cluster by the member's name, which is the tab's Header. Rows
+        // read under the old name would lose their cluster, or, once another tab takes that name,
+        // find the wrong one, so an open fleet list is read again under the new names.
+        RefreshFleetMembership();
+
         SaveWorkspace();
         Switcher.Refresh();
         OnPropertyChanged(nameof(RenameHasAlias));

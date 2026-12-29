@@ -90,8 +90,7 @@ public static class ManagedFieldsText
     {
         try
         {
-            var stream = new YamlStream();
-            stream.Load(new StringReader(yaml));
+            var stream = YamlJson.LoadStream(yaml);
             return stream.Documents is [var only] ? only : null;
         }
         catch (Exception ex) when (ex is YamlDotNet.Core.YamlException or InvalidOperationException)

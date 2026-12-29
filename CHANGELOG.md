@@ -20,11 +20,19 @@ it as the GitHub Release body, so headings must match tags exactly
   context by its own name. Your kubeconfig is not changed, so kubectl and other tools see the
   context as before.
 
+### Security
+
+- YamlDotNet is 18.1.2, which fixes a crash on specially crafted YAML
+  ([GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h)).
+
 ### Changed
 
 - **Retry is on screen when a connection fails.** Retry and "Open a terminal on this cluster"
   now sit right under the cause and the advice, above the details, and a long error text
   scrolls inside its own box instead of pushing the buttons below the bottom of the window.
+- The YAML editor no longer applies text nested more than 99 levels deep, and names the line
+  where it goes too deep. Such an object still opens, and `kubectl apply` still sends it.
+- Avalonia 12.2.2 and SvcSystems.UI.Terminal 2.3.8.
 
 ## [1.2.1] - 2026-12-14
 

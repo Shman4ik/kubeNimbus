@@ -212,7 +212,12 @@ notification and has exactly the effect of the same events applied one at a time
   `YamlJson.cs`. That file uses YamlDotNet's **structural** `RepresentationModel`
   (`YamlNode`/`YamlStream`) to convert YAML ⇄ JSON — never YamlDotNet's
   attribute/reflection-based (de)serializer, which is not AOT/trim-safe and
-  can't handle arbitrary CRD shapes anyway. A 409 conflict raises
+  can't handle arbitrary CRD shapes anyway. **YAML text is loaded through
+  `YamlJson.LoadStream` only**: YamlDotNet refuses nesting past a fixed limit since 18.1.1
+  (99 levels, `YamlJson.MaxYamlDepth`), and staying on 18.1.0 stopped being possible when
+  GHSA-r5w3-c3gf-w53h (a stack overflow, fixed in 18.1.2) turned every restore into an NU1903
+  error on 2026-12-23. So an object 100 to 256 levels deep opens and diffs but cannot be
+  applied from the editor, which says so with the line (`YamlTooDeepException`). A 409 conflict raises
   `ServerSideApplyConflictException` for the UI to offer a force-apply retry.
 - **Exec** (`ClusterClient.Exec.cs`) uses `Kubernetes.MuxedStreamNamespacedPodExecAsync`
   — the one exec helper `KubernetesClient.Aot` *does* ship, because it's
