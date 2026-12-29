@@ -11,9 +11,14 @@ name: Warm NuGet cache
 # set.
 #
 # It is not a build and never blocks anything. It runs when the package set can
-# have changed (the same files the cache key hashes), weekly so an idle week
-# cannot let GitHub's 7-day eviction empty it, and by hand. A run whose key
-# already exists restores it, which counts as an access, and saves nothing.
+# have changed (the same files the cache key hashes), and by hand. A run whose
+# key already exists restores it, which counts as an access, and saves nothing.
+#
+# There is no schedule. A weekly run kept the cache from GitHub's 7-day eviction
+# until 2026-12-29, when merges had slowed to a few a month: five runners a week,
+# macOS and Windows among them, to save the next PR a minute or two. The cost,
+# stated: a PR opened after an idle week restores from nuget.org. Dispatch this
+# by hand before a busy stretch.
 on:
   push:
     branches: [main]
@@ -22,8 +27,6 @@ on:
       - 'Directory.Build.props'
       - 'global.json'
       - '.github/workflows/warm-cache.yml'
-  schedule:
-    - cron: '17 3 * * 1'
   workflow_dispatch:
 
 permissions:

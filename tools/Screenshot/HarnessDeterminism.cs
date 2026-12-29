@@ -97,7 +97,7 @@ internal static class HarnessDeterminism
     }
 
     /// <summary>
-    /// Set by <c>--twice</c>: the nightly run (<c>.github/workflows/nightly-determinism.yml</c>)
+    /// Set by <c>--twice</c>: the run after a merge (<c>.github/workflows/determinism.yml</c>)
     /// renders the interaction scenarios twice. A PR's smoke test renders each once, because the
     /// second render is a full rebuild of the scenario and cost about a minute per shard.
     /// </summary>

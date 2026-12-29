@@ -1,5 +1,8 @@
 version: 2
 
+# Monthly, both ecosystems: merges are down to a few a month (2026-12-29), and every
+# update PR costs a full CI run and a review. This paces version updates only. A security
+# update ignores the schedule and opens as soon as an advisory has a fixed version.
 updates:
   # NuGet. Grouped so an Avalonia bump arrives as one PR across all six
   # Avalonia packages — they are version-locked in practice, and splitting them
@@ -7,8 +10,7 @@ updates:
   - package-ecosystem: nuget
     directory: "/"
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
     labels: ["dependencies"]
     # shared/nimbusUi is a subtree of the nimbusUi repository, which owns it. Its

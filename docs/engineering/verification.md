@@ -531,12 +531,13 @@ whichever half of the blink the wall clock had reached. And **with `--twice`, ev
 scenario is rendered twice in one run and the run fails if the two PNGs differ**
 (`HarnessDeterminism.Compare`; the second render skips the walks, and is written as
 `*.second.png` beside the first only when it differs). **A PR renders each scenario once; the
-double render runs nightly** on `main` (`.github/workflows/nightly-determinism.yml`, 03:43 UTC
-and by hand, not a required check), because the second render is a full rebuild of the scenario
+double render runs after the merge**, on a push to `main` that touches what can change a render
+(`.github/workflows/determinism.yml`, also by hand, not a required check; nightly until
+2026-12-29, which with a few merges a month mostly re-rendered an unchanged commit), because the second render is a full rebuild of the scenario
 and measured about 340 s for the 50 `ux-*` scenarios on Windows, roughly a minute per XAML
 smoke shard against a PR's ~3.5 min (the owner's call on PR #381). On failure it uploads the
 renders with their `*.second.png` for three days. A scenario that turns nondeterministic is
-therefore reported the night after its PR merges. Locally: `dotnet run --project
+therefore reported minutes after its PR merges. Locally: `dotnet run --project
 tools/Screenshot -- <dir> ux- --twice` (any filter works; `--twice` may go anywhere). The in-run check found one more: `ux-log-search-keys` enqueued its three test lines
 while the demo replay was still delivering, so they landed among its last lines at a different
 place each run; `KeyboardChecks.LogSearchKeys` now waits for `LogSettle` first. Measured: before
@@ -570,12 +571,12 @@ caret ones), which leaves the empty track, as the bar looks between the indicato
 dark render had already come out byte-identical to the frozen one). `HarnessDeterminism.NoteAnimations` records each scenario
 whose window shows a visible indeterminate bar, and `RendersTwice` renders those twice in every
 run, not only with `--twice`: there are few of them, and the PR that unfreezes one then fails
-rather than the nightly. Measured: two separate runs of `cluster-tab-node-drain` gave identical
+rather than the run after its merge. Measured: two separate runs of `cluster-tab-node-drain` gave identical
 hashes for `-running` in both themes and its in-run second render matched; with the indicators
 left visible, three runs in a row failed with "Rendered twice in one run, these differed (#360):
-cluster-tab-node-drain-running.light.png, cluster-tab-node-drain-running.dark.png". The nightly's
-`--twice` still covers only `ux-*` beside these; widening it to every scenario would double the
-nightly's run for a kind of drift (a clock or an animation) the walks and this check now catch.
+cluster-tab-node-drain-running.light.png, cluster-tab-node-drain-running.dark.png". That run's
+`--twice` still covers only `ux-*` beside these; widening it to every scenario would double
+its length for a kind of drift (a clock or an animation) the walks and this check now catch.
 
 **Every Copy that writes to the clipboard has a `ux-` check that reads it back (#298).** The
 Ingress detail's route Copy, a running port-forward's Copy and a revealed Secret value's Copy now

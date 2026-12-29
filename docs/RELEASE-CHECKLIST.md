@@ -66,6 +66,7 @@ window for everything that needs visual judgement.
 - [ ] No open bug that is a crash, data loss, broken install, an unintended write to
       a cluster, or a security issue: `gh issue list --state open`. Triage anything
       new since the last release.
+- [ ] CodeQL is green on this `main`: `gh workflow run codeql.yml` (its schedule is monthly).
 - [ ] No open security alerts: Dependabot
       (`gh api repos/Shman4ik/kubeNimbus/dependabot/alerts?state=open`) and secret
       scanning. No pending Dependabot PR marked as a security update. `NuGetAudit`
