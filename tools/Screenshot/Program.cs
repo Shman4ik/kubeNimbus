@@ -39,7 +39,7 @@ if (jobs > 1)
 }
 
 // `--twice` renders every ux-* scenario a second time and fails the run when the two PNGs differ
-// (#360, HarnessDeterminism). The nightly workflow passes it; a PR's smoke test does not, so it
+// (#360, HarnessDeterminism). The determinism workflow passes it after a merge; a PR's smoke test does not, so it
 // costs a PR nothing. It may appear anywhere in the arguments.
 HarnessDeterminism.Twice = args.Contains("--twice");
 args = [.. args.Where(a => a != "--twice")];
