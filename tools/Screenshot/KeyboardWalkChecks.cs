@@ -75,6 +75,20 @@ internal static class KeyboardWalkChecks
         var page = window.GetVisualDescendants().OfType<ApplicationPageView>().FirstOrDefault(p => p.IsEffectivelyVisible)
                    ?? throw new InvalidOperationException("The application page is not on screen after Enter.");
 
+        // The log bar's error button is a stop only once the log's lines are in, and a timer puts
+        // them in. Walked before that, the button joined between Tab and Shift+Tab and the two
+        // walks differed (twice on 2027-01-02, with the machine busy).
+        var logs = ((ApplicationPageViewModel)page.DataContext!).Logs
+                   ?? throw new InvalidOperationException("The crash-looping application's page has no log pane.");
+        var deadline = Environment.TickCount64 + 10_000;
+        while (!logs.Problems.HasErrors)
+        {
+            if (Environment.TickCount64 > deadline)
+                throw new InvalidOperationException("The application page's log showed no error line within 10 s, so its bar never had all its Tab stops.");
+            Thread.Sleep(20);
+            Settle();
+        }
+
         var (pageForward, pageBackward) = RoundTrip(window, start, "an application's page");
         if (!pageForward.Any(page.IsVisualAncestorOf))
             throw new InvalidOperationException($"Tab never reached the application page. The stops: {string.Join(", ", pageForward.Select(KeyboardChecks.Describe))}.");
