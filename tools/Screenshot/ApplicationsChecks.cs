@@ -11,6 +11,7 @@ using KubeNimbus.App;
 using KubeNimbus.App.ViewModels;
 using KubeNimbus.App.Views;
 using KubeNimbus.Core.Commands;
+using KubeNimbus.Core.Settings;
 
 namespace KubeNimbus.Screenshot;
 
@@ -289,6 +290,64 @@ internal static class ApplicationsChecks
         SettlePage(window);
         window.UpdateLayout();
         Console.WriteLine("Application page actions held still when Open in Argo CD showed.");
+    }
+
+    /// <summary>
+    /// The application page's left column: a drag and the arrow keys both resize it and reach
+    /// the settings, the drag gives focus back, and a width wider than a small window has room
+    /// for is narrowed on screen without being written back. The setting is put back at the end,
+    /// because every scenario in a run shares the settings; the column itself stays wide for the
+    /// capture.
+    /// </summary>
+    internal static void PageSplitter(Window window)
+    {
+        SettlePage(window);
+        var view = window.GetVisualDescendants().OfType<ApplicationPageView>().First(v => v.IsEffectivelyVisible);
+        var grid = view.FindControl<Grid>("PageColumns")!;
+        var splitter = view.FindControl<GridSplitter>("DetailsSplitter")!;
+        double Shown() => grid.ColumnDefinitions[0].ActualWidth;
+        static double Stored() => KubeNimbus.App.App.LoadSettings().ApplicationDetailsWidth;
+
+        if (Shown() != AppSettings.DefaultApplicationDetailsWidth)
+            throw new InvalidOperationException($"The page's left column opened at {Shown():0}px, not the default.");
+
+        view.Focus();
+        var start = splitter.TranslatePoint(new Point(splitter.Bounds.Width / 2, splitter.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(start, MouseButton.Left);
+        window.MouseMove(start + new Vector(60, 0));
+        window.MouseMove(start + new Vector(210, 0));
+        window.MouseUp(start + new Vector(210, 0), MouseButton.Left);
+        SettlePage(window);
+        var dragged = Shown();
+        if (dragged < AppSettings.DefaultApplicationDetailsWidth + 150 || Stored() != dragged)
+            throw new InvalidOperationException($"After a 210px drag the column is {dragged:0}px and the settings hold {Stored():0}px.");
+        if (!ReferenceEquals(window.FocusManager!.GetFocusedElement(), view))
+            throw new InvalidOperationException("The splitter drag kept keyboard focus; the page had it before.");
+
+        splitter.Focus(NavigationMethod.Tab);
+        window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        window.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        SettlePage(window);
+        var nudged = Shown();
+        if (nudged <= dragged || Stored() != nudged)
+            throw new InvalidOperationException($"Right arrow on the splitter took the column from {dragged:0}px to {nudged:0}px and the settings hold {Stored():0}px.");
+
+        window.Width = 960;
+        SettlePage(window);
+        window.UpdateLayout();
+        var logs = grid.ColumnDefinitions[2].ActualWidth;
+        if (Shown() >= nudged || logs < AppSettings.MinApplicationLogsWidth || Stored() != nudged)
+            throw new InvalidOperationException($"At 960px the column is {Shown():0}px, the logs {logs:0}px and the settings hold {Stored():0}px.");
+
+        window.Width = 1600;
+        SettlePage(window);
+        window.UpdateLayout();
+        if (Shown() != nudged)
+            throw new InvalidOperationException($"The column came back at {Shown():0}px, not {nudged:0}px, when the window had room again.");
+
+        view.Focus();
+        KubeNimbus.App.App.Update(s => s with { ApplicationDetailsWidth = AppSettings.DefaultApplicationDetailsWidth });
+        Console.WriteLine($"Application page splitter passed (drag to {dragged:0}px, arrow to {nudged:0}px, narrowed at 960px and back).");
     }
 
     /// <summary>Opens the namespace picker for its screenshot: two namespaces chosen, so the checks show.</summary>

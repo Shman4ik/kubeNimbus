@@ -256,6 +256,23 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// The width of the application page's left column, shell-owned, persisted when a drag ends
+    /// and mirrored onto every tab, as <see cref="SidebarWidth"/> is.
+    /// </summary>
+    [ObservableProperty]
+    private double _applicationDetailsWidth = AppSettings.DefaultApplicationDetailsWidth;
+
+    partial void OnApplicationDetailsWidthChanged(double value)
+    {
+        App.Update(s => s with { ApplicationDetailsWidth = value });
+
+        foreach (var tab in Tabs)
+        {
+            tab.Applications.DetailsWidth = value;
+        }
+    }
+
+    /// <summary>
     /// Opens the preferences page. One instance, because every control on it applies
     /// immediately and a second copy would be two views of the same live state racing
     /// each other's writes — which the single overlay gives for free.
@@ -456,6 +473,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 // through the shell — exactly as the advanced view above does it.
                 tab.SidebarWidth = SidebarWidth;
                 tab.SidebarWidthChanged = value => SidebarWidth = value;
+                tab.Applications.DetailsWidth = ApplicationDetailsWidth;
+                tab.Applications.DetailsWidthChanged = value => ApplicationDetailsWidth = value;
 
                 // The application page hands linked objects and the YAML editor to the
                 // Resources mode; this is how it gets there.
@@ -526,6 +545,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _isAdvancedView = preferences.IsAdvancedView;
         _isSidebarVisible = preferences.IsSidebarVisible;
         _sidebarWidth = preferences.SidebarWidth;
+        _applicationDetailsWidth = preferences.ApplicationDetailsWidth;
 #pragma warning restore MVVMTK0034
 
         LoadAliases(settings.ContextAliases);

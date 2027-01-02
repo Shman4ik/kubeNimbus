@@ -58,4 +58,17 @@ public class SidebarWidthTests
 
         await Assert.That(echoes).IsEqualTo(0);
     }
+
+    /// <summary>The application page's left column has the same write-back, and loses it the same way.</summary>
+    [Test]
+    public async Task An_application_details_width_change_reaches_the_shell()
+    {
+        var applications = TestObjects.Tab().Applications;
+        double? reported = null;
+        applications.DetailsWidthChanged = value => reported = value;
+
+        applications.DetailsWidth = 600;
+
+        await Assert.That(reported).IsEqualTo(600);
+    }
 }

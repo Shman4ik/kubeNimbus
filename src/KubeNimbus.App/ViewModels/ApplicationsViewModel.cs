@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using KubeNimbus.App.Demo;
 using KubeNimbus.Core;
 using KubeNimbus.Core.Applications;
+using KubeNimbus.Core.Settings;
 
 namespace KubeNimbus.App.ViewModels;
 
@@ -1456,6 +1457,24 @@ public sealed partial class ApplicationsViewModel : ObservableObject, IAsyncDisp
     /// in the Resources mode's list and dock.
     /// </summary>
     public Action? SwitchToResources { get; set; }
+
+    /// <summary>
+    /// The width of the page's left column, mirrored from the shell and read by
+    /// <c>ApplicationPageView</c>'s code-behind, which owns the column: a GridSplitter writes
+    /// <c>ColumnDefinition.Width</c> itself and would fight a binding. It lives here rather than
+    /// on the page because a page is rebuilt for every application opened.
+    /// </summary>
+    [ObservableProperty]
+    private double _detailsWidth = AppSettings.DefaultApplicationDetailsWidth;
+
+    /// <summary>
+    /// Write-back for a splitter drag, set by the shell, which persists the width and mirrors it
+    /// onto the other clusters. Without it a drag looks right and is lost
+    /// (<see cref="ClusterTabViewModel.SidebarWidthChanged"/>).
+    /// </summary>
+    public Action<double>? DetailsWidthChanged { get; set; }
+
+    partial void OnDetailsWidthChanged(double value) => DetailsWidthChanged?.Invoke(value);
 
     internal ApplicationRowViewModel? RowFor(string key) => _rowsByKey.GetValueOrDefault(key);
 

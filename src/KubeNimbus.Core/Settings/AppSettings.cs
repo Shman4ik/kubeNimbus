@@ -125,6 +125,14 @@ public sealed record AppSettings
     public double SidebarWidth { get; set; } = DefaultSidebarWidth;
 
     /// <summary>
+    /// Width of the application page's left column (What's wrong, what changed, the pods), in
+    /// DIPs, as the reader last dragged it. One global value like <see cref="SidebarWidth"/>.
+    /// The page narrows it further while the window is too small to leave the logs room, and
+    /// does not write that narrower width back here.
+    /// </summary>
+    public double ApplicationDetailsWidth { get; set; } = DefaultApplicationDetailsWidth;
+
+    /// <summary>
     /// Sidebar sections expanded on connect, by title. Empty means "use each section's
     /// own default" (<c>SidebarGrouping.IsExpandedByDefault</c> — Config, Cluster and
     /// CRDs start collapsed, because a bare cluster's catalog runs past 100 kinds and
@@ -325,6 +333,9 @@ public sealed record AppSettings
         SidebarWidth = double.IsFinite(SidebarWidth)
             ? Math.Clamp(SidebarWidth, MinSidebarWidth, MaxSidebarWidth)
             : DefaultSidebarWidth,
+        ApplicationDetailsWidth = double.IsFinite(ApplicationDetailsWidth)
+            ? Math.Clamp(ApplicationDetailsWidth, MinApplicationDetailsWidth, MaxApplicationDetailsWidth)
+            : DefaultApplicationDetailsWidth,
         LogBufferLines = Math.Clamp(LogBufferLines, MinLogBufferLines, MaxLogBufferLines),
         MetricsPollSeconds = Math.Clamp(MetricsPollSeconds, MinMetricsPollSeconds, MaxMetricsPollSeconds),
     };
@@ -365,6 +376,18 @@ public sealed record AppSettings
 
     /// <summary>Wider than this and the resource list is the panel, not the sidebar.</summary>
     public const double MaxSidebarWidth = 520;
+
+    /// <summary>What the application page's left column opens at.</summary>
+    public const double DefaultApplicationDetailsWidth = 390;
+
+    /// <summary>Narrower than this and a finding is a column of single words.</summary>
+    public const double MinApplicationDetailsWidth = 300;
+
+    /// <summary>Wider than this and the text is longer than a line anyone reads.</summary>
+    public const double MaxApplicationDetailsWidth = 1000;
+
+    /// <summary>What the page always leaves the timeline and the logs, whatever width is stored.</summary>
+    public const double MinApplicationLogsWidth = 480;
 
     /// <summary>Longer than this and <see cref="PreferredTerminal"/> is not a program name or a path.</summary>
     public const int MaxPreferredTerminalLength = 1024;

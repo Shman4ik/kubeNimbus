@@ -348,6 +348,16 @@ and Argo's own Degraded/Unknown when nothing read from the workloads explains it
    open page is kept, because switching mode never loses state. `MainWindow` reads the mode in
    a tunnelling `PointerPressed` on `ApplicationsModeItem`, before the `ListBox` selects on the
    same press. `ux-applications-keys` checks both directions.
+10. **The left column is the reader's to size** (2027-01, the owner's ask: findings and their
+   evidence often want more than 390px). A `GridSplitter` sits in the gap the two columns
+   already had, so the page looks the same until it is dragged. It follows the sidebar's rules
+   ([sidebar-width](sidebar-width.md)): an absolute column beside a star one, one global value in
+   `settings.json` (`ApplicationDetailsWidth`, 300 to 1000, 390 by default), written when the
+   drag ends and mirrored onto the other clusters through `DetailsWidthChanged`. Two things
+   differ. The column's `MaxWidth` follows the page's width so the logs keep at least 480px, and
+   a width narrowed that way is never written back, so it returns when the window grows. And the
+   arrow keys, which raise no drag event, are stored on key release. `ux-application-page-splitter`
+   drives all of it with real pointer and key events.
 
 ## The mode switch
 

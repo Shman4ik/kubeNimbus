@@ -120,7 +120,9 @@
       </DockPanel>
     </Border>
 
-    <Grid ColumnDefinitions="390,14,*" Margin="0,6,0,0">
+    <!-- Column 0's width and bounds are set in code-behind (ApplyDetailsWidth), from the width
+         the reader last dragged it to. -->
+    <Grid Name="PageColumns" ColumnDefinitions="390,14,*" Margin="0,6,0,0">
 
       <!-- ================================================================ left -->
       <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -128,11 +130,11 @@
 
           <Border Classes="card" Padding="0">
             <StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="10" Margin="14,10,14,8">
+              <Grid ColumnDefinitions="Auto,*" Margin="14,10,14,8">
                 <TextBlock Text="What’s wrong" FontWeight="SemiBold" FontSize="13.5" />
-                <TextBlock Text="Facts read from the cluster, not a diagnosis" FontSize="11.5" Opacity="0.55"
-                           VerticalAlignment="Bottom" />
-              </StackPanel>
+                <TextBlock Grid.Column="1" Text="Facts read from the cluster, not a diagnosis" FontSize="11.5" Opacity="0.55"
+                           Margin="10,0,0,0" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
+              </Grid>
 
               <ItemsControl ItemsSource="{Binding Findings}">
                 <ItemsControl.ItemTemplate>
@@ -268,6 +270,12 @@
           </Border>
         </StackPanel>
       </ScrollViewer>
+
+      <!-- In the gap the two columns already had, so it takes no width of its own; drawn and
+           hovered like the sidebar's handle. -->
+      <GridSplitter Grid.Column="1" Name="DetailsSplitter" Classes="sidebar" Width="8"
+                    AutomationProperties.Name="Resize the application details"
+                    ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" />
 
       <!-- ================================================================ right -->
       <Grid Grid.Column="2" RowDefinitions="Auto,10,*">
