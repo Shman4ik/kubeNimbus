@@ -157,6 +157,18 @@ public class AppSettingsTests
         await Assert.That(normalized).IsLessThanOrEqualTo(AppSettings.MaxSidebarWidth);
     }
 
+    /// <summary>The application page's left column takes the same rules as the sidebar.</summary>
+    [Test]
+    [Arguments(10d, AppSettings.MinApplicationDetailsWidth)]
+    [Arguments(9000d, AppSettings.MaxApplicationDetailsWidth)]
+    [Arguments(600d, 600d)]
+    [Arguments(double.NaN, AppSettings.DefaultApplicationDetailsWidth)]
+    public async Task The_application_details_width_is_kept_within_its_bounds(double written, double expected)
+    {
+        await Assert.That(new AppSettings { ApplicationDetailsWidth = written }.Normalized().ApplicationDetailsWidth)
+            .IsEqualTo(expected);
+    }
+
     // -------------------------------------------------------------- advanced view
 
     /// <summary>

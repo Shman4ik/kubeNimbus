@@ -19,6 +19,9 @@ it as the GitHub Release body, so headings must match tags exactly
   the cluster switcher and wherever kubeNimbus names the cluster; the switcher still finds the
   context by its own name. Your kubeconfig is not changed, so kubectl and other tools see the
   context as before.
+- **Resize the left side of an application's page.** Drag the gap between What's wrong and the
+  logs to give the findings more room, or the logs. The width is kept for every application
+  and cluster, and after a restart.
 
 ### Security
 

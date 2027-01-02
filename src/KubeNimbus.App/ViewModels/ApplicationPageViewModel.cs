@@ -60,6 +60,9 @@ public sealed partial class ApplicationPageViewModel : ObservableObject
         _ = LoadArgoUiAsync();
     }
 
+    /// <summary>The list this page was opened from, which outlives it and holds its column width.</summary>
+    internal ApplicationsViewModel List => _list;
+
     public string Key { get; }
 
     public bool IsDemo { get; }

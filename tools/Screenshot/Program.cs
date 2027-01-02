@@ -530,6 +530,7 @@ var scenarios = new (string Name, Func<Control> Build)[]
     ("applications-page-restart", () => HostInMainWindow(ApplicationsScenarios.Page("checkout", restart: true), mode: ShellMode.Applications)),
     ("applications-page-sync", () => HostInMainWindow(ApplicationsScenarios.Page("checkout", sync: true), mode: ShellMode.Applications)),
     ("applications-page-sync-prune", () => HostInMainWindow(ApplicationsScenarios.Page("checkout", syncPrune: true), mode: ShellMode.Applications)),
+    ("ux-application-page-splitter", () => HostInMainWindow(ApplicationsScenarios.Page("checkout"), width: 1600, mode: ShellMode.Applications)),
     ("ux-applications-keys", () => HostInMainWindow(ApplicationsScenarios.List(), mode: ShellMode.Applications)),
     // VER-19 and ENG-20: keyboard contracts that need a real window (KeyboardChecks).
     ("ux-hotkey-scheme", () => BuildMainWindowContent()),
@@ -714,6 +715,7 @@ void Capture(string name, ThemeVariant theme, Func<Control> build, bool again = 
     if (name == "ux-namespace-picker") UxInteractionChecks.NamespacePicker(window);
     if (name == "cluster-tab-namespace-picker-several") UxInteractionChecks.NamespacePickerSeveral(window);
     if (name == "ux-applications-keys") ApplicationsChecks.Keys(window);
+    if (name == "ux-application-page-splitter") ApplicationsChecks.PageSplitter(window);
     if (name == "ux-workload-pods-sort") GridSortChecks.WorkloadPods(window);
     if (name == "ux-node-pods-sort") GridSortChecks.NodePods(window);
     if (name == "ux-helm-sort") GridSortChecks.ClusterTabGrid(window, "HelmGrid", "Rev", HelmReleaseComparer.Revision);

@@ -3383,3 +3383,14 @@ at 150 ms on the sandbox from 743 ms to 544 ms. Verified: Core 1165 with 21 skip
 sandbox, App 927 of 927, `--stress`. One Core test failed once in that run, through a race in its own
 stub server (fixed). Unverified: a running app, a real cluster far away, the gain of the early
 connection behind a real plugin, and the rebuild change, which has no test of its own.
+
+### The application page's left column can be resized (2027-01-02)
+
+The owner wanted more of the findings' text on screen. A splitter sits in the gap between What's
+wrong and the logs; the width is one setting for every application and cluster, and the logs keep at
+least 480px. Verified: Core 1082 passed with 111 skipped (no live cluster), App 937 of 937, the new
+`ux-application-page-splitter` scenario, and the two published screenshots of the page re-rendered
+byte-identical. `ux-keyboard-walk-applications` failed once while both suites and a second harness
+run were going (the log bar's "2 error lines" button joined the walk between Tab and Shift+Tab),
+then passed four times of four here and four of four on `main`. Unverified: a drag in a running app
+and a local NativeAOT publish.
