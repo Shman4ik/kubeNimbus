@@ -11,6 +11,10 @@ it as the GitHub Release body, so headings must match tags exactly
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-02
+
+Give clusters names you recognise, and make room for the text you are reading.
+
 ### Added
 
 - **Rename a cluster.** Right-click a cluster tab and choose Rename…, or use "Rename this
@@ -35,7 +39,7 @@ it as the GitHub Release body, so headings must match tags exactly
   scrolls inside its own box instead of pushing the buttons below the bottom of the window.
 - The YAML editor no longer applies text nested more than 99 levels deep, and names the line
   where it goes too deep. Such an object still opens, and `kubectl apply` still sends it.
-- Avalonia 12.2.2 and SvcSystems.UI.Terminal 2.3.8.
+- Avalonia 12.2.2 and SvcSystems.UI.Terminal 2.3.9.
 
 ## [1.2.1] - 2026-12-14
 
@@ -1549,7 +1553,8 @@ First public release. Everything below is new.
 - Usage history is session-scoped and bounded at 30 minutes by design. Long-range
   metrics history is a non-goal — that's Prometheus's job.
 
-[Unreleased]: https://github.com/Shman4ik/kubeNimbus/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/Shman4ik/kubeNimbus/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.3.0
 [1.2.1]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.2.1
 [1.2.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Shman4ik/kubeNimbus/releases/tag/v1.1.0

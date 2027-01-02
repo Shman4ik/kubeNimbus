@@ -18,8 +18,8 @@ because the app's interface is English only. "What's new" is not translated, so 
 changes one text, not seven. A change to any other translated field here changes the six files in
 the same PR.
 
-**"What's new" was written for 1.2.1** (2026-12-14) and describes the changes since 1.2.0 that a
-Windows user sees; checked on 2026-12-14 against the v1.2.1 release notes, 670 of 1,500
+**"What's new" was written for 1.3.0** (2027-01-02) and describes the changes since 1.2.1 that a
+Windows user sees; checked on 2027-01-02 against the 1.3.0 section of `CHANGELOG.md`, 668 of 1,500
 characters. The rest of the listing was written for 0.7.0, with its closing line added on
 2026-10-12 (the pgNimbus cross-mention; both listings carry one), and describes the whole app.
 (0.4.0 was submitted and failed certification on policy 10.5.1, below,
@@ -71,9 +71,13 @@ data-collection answers stay as they are (no data is collected).
 ## What's new in this version
 
 ```text
-1.2.1: Clusters far away open much faster. kubeNimbus now asks the cluster for compressed answers, as kubectl does, and sends the first screen's lists together with its first request instead of one round trip after another. On a test cluster with 1,500 pods, 300 ms away, the Applications list was complete in about 5 seconds instead of 36. How much you gain depends on your link and the size of your cluster. A newly installed custom resource type shows up the next time you connect.
+1.3.0: Rename a cluster. Right-click its tab and choose Rename… to give a long context name, such as an AWS ARN, a short name of your own. Your kubeconfig is not changed, and the cluster switcher still finds the original name.
 
-Fixed: on a large cluster the Applications list fills in while it loads instead of staying empty until the end. Opening the whole log history of busy pods no longer freezes the window.
+Resize an application's page. Drag the gap between What's wrong and the logs to give more room to either side. The width is kept for every application and cluster.
+
+When a connection fails, Retry and the terminal button now stay on screen above the details, however long the error is.
+
+Security: the YAML library is updated to fix a crash on specially crafted YAML. The editor now names the line when a manifest is nested too deep to apply.
 ```
 
 ## Short description
